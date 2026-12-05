@@ -42,16 +42,22 @@ public class CreateMarriageCommandHandler : IRequestHandler<CreateMarriageComman
         if (request.MarriageDate.HasValue && people.Any(person => person.DateOfBirth.HasValue && request.MarriageDate < person.DateOfBirth))
             throw new InvalidOperationException("Marriage date must be on or after both participants' birth dates");
 
-        var hasActivePair = await _unitOfWork.Repository<Marriage>().GetQueryable()
-            .AnyAsync(marriage =>
-                !marriage.IsDeleted &&
-                (marriage.Person1Id == request.Person1Id && marriage.Person2Id == request.Person2Id ||
-                 marriage.Person1Id == request.Person2Id && marriage.Person2Id == request.Person1Id) &&
-                (!marriage.EndDate.HasValue || marriage.EndDate > DateTime.UtcNow),
-                cancellationToken);
+        MarriageDateRules.ValidateRange(request.MarriageDate, request.EndDate);
 
-        if (hasActivePair)
-            throw new InvalidOperationException("An active marriage already exists for these participants");
+        // A person may have several marriages over a lifetime, but the date ranges
+        // must not overlap. Compare against all of either participant's marriages,
+        // not just an active marriage with the same spouse.
+        var existingMarriages = await _unitOfWork.Repository<Marriage>().GetQueryable()
+            .Where(marriage =>
+                marriage.Person1Id == request.Person1Id ||
+                marriage.Person2Id == request.Person1Id ||
+                marriage.Person1Id == request.Person2Id ||
+                marriage.Person2Id == request.Person2Id)
+            .ToListAsync(cancellationToken);
+
+        if (existingMarriages.Any(marriage =>
+                MarriageDateRules.Overlaps(request.MarriageDate, request.EndDate, marriage.MarriageDate, marriage.EndDate)))
+            throw new InvalidOperationException("A participant already has a marriage during the requested date range.");
 
         var marriage = new Marriage
         {
@@ -143,17 +149,33 @@ public class UpdateMarriageCommandHandler : IRequestHandler<UpdateMarriageComman
         if (marriage == null)
             throw new Exception($"Marriage with ID {request.Id} not found");
 
-        marriage.MarriageDate = request.MarriageDate ?? marriage.MarriageDate;
-        marriage.MarriagePlace = request.MarriagePlace ?? marriage.MarriagePlace;
-        marriage.MarriageType = request.MarriageType ?? marriage.MarriageType;
-        marriage.EndDate = request.EndDate ?? marriage.EndDate;
-        marriage.EndReason = request.EndReason ?? marriage.EndReason;
-        marriage.Notes = request.Notes ?? marriage.Notes;
+        var proposedMarriageDate = request.MarriageDate ?? marriage.MarriageDate;
+        var proposedEndDate = request.EndDate ?? marriage.EndDate;
+        MarriageDateRules.ValidateRange(proposedMarriageDate, proposedEndDate);
+
         var participants = await _unitOfWork.Repository<Person>().GetQueryable()
             .Where(person => person.Id == marriage.Person1Id || person.Id == marriage.Person2Id)
             .ToListAsync(cancellationToken);
-        if (marriage.MarriageDate.HasValue && participants.Any(person => person.DateOfBirth.HasValue && marriage.MarriageDate < person.DateOfBirth))
+        if (participants.Count != 2)
+            throw new InvalidOperationException("Both marriage participants must exist.");
+        if (proposedMarriageDate.HasValue && participants.Any(person => person.DateOfBirth.HasValue && proposedMarriageDate < person.DateOfBirth))
             throw new InvalidOperationException("Marriage date must be on or after both participants' birth dates");
+
+        var otherMarriages = await _unitOfWork.Repository<Marriage>().GetQueryable()
+            .Where(item => item.Id != marriage.Id &&
+                (item.Person1Id == marriage.Person1Id || item.Person2Id == marriage.Person1Id ||
+                 item.Person1Id == marriage.Person2Id || item.Person2Id == marriage.Person2Id))
+            .ToListAsync(cancellationToken);
+        if (otherMarriages.Any(item =>
+                MarriageDateRules.Overlaps(proposedMarriageDate, proposedEndDate, item.MarriageDate, item.EndDate)))
+            throw new InvalidOperationException("A participant already has a marriage during the requested date range.");
+
+        marriage.MarriageDate = proposedMarriageDate;
+        marriage.EndDate = proposedEndDate;
+        marriage.MarriagePlace = request.MarriagePlace ?? marriage.MarriagePlace;
+        marriage.MarriageType = request.MarriageType ?? marriage.MarriageType;
+        marriage.EndReason = request.EndReason ?? marriage.EndReason;
+        marriage.Notes = request.Notes ?? marriage.Notes;
         marriage.UpdatedDate = DateTime.UtcNow;
 
         await _unitOfWork.Repository<Marriage>().UpdateAsync(marriage);
@@ -404,5 +426,34 @@ public class DeleteMediaCommandHandler : IRequestHandler<DeleteMediaCommand, boo
         await _unitOfWork.SaveChangesAsync();
 
         return true;
+    }
+}
+
+
+/// <summary>
+/// Validates marriage date intervals. Null start/end dates are treated conservatively
+/// as unknown bounds, preventing an undated record from silently overlapping another.
+/// </summary>
+internal static class MarriageDateRules
+{
+    public static void ValidateRange(DateTime? marriageDate, DateTime? endDate)
+    {
+        if (marriageDate.HasValue && endDate.HasValue && endDate.Value.Date < marriageDate.Value.Date)
+            throw new InvalidOperationException("Marriage end date cannot be earlier than the marriage date.");
+    }
+
+    public static bool Overlaps(DateTime? firstStart, DateTime? firstEnd, DateTime? secondStart, DateTime? secondEnd)
+    {
+        // With no start date the interval cannot be placed on a timeline; do not
+        // block a new marriage based on an un-dated historical record.
+        if (!firstStart.HasValue || !secondStart.HasValue)
+            return false;
+
+        var firstStartValue = firstStart.Value.Date;
+        var firstEndValue = firstEnd?.Date ?? DateTime.MaxValue;
+        var secondStartValue = secondStart.Value.Date;
+        var secondEndValue = secondEnd?.Date ?? DateTime.MaxValue;
+
+        return firstStartValue <= secondEndValue && secondStartValue <= firstEndValue;
     }
 }
