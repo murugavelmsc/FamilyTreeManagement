@@ -480,7 +480,7 @@ export const buildGraph = (
   const isFocusedDescendantTree = view === 'descendants' && tree.length === 1 && !!rootPersonId && tree[0]?.attributes?.personId === rootPersonId;
 
   const nodes: Node[] = Array.from(people.entries()).map(([id, person]) => {
-    const isRoot = rootPersonId ? id === rootPersonId : false;
+    const isRoot = view !== 'full' && rootPersonId ? id === rootPersonId : false;
     const isSelected = rootPersonId ? id === rootPersonId : false;
     const depth = nodeDepths.get(id) ?? 0;
     const isAncestor = view === 'ancestors' && (isFocusedAncestorTree ? depth > 0 : depth > 0 && parentIds.has(id));
@@ -774,68 +774,6 @@ export default function FamilyTreePage() {
       return;
     }
 
-    if (selectedPerson) {
-      try {
-        const directRelationshipsResponse = await apiClient.get<Array<{ id: string; personId: string; relatedPersonId: string; relationshipType: string | number; relationshipTypeId?: number }>>(`/Relationships/person/${selectedPerson.id}`);
-        const rootNode: TreeNode = {
-          name: getDisplayName(selectedPerson),
-          attributes: {
-            personId: selectedPerson.id,
-            gender: selectedPerson.gender === 2 ? 'Female' : selectedPerson.gender === 1 ? 'Male' : ''
-          },
-          children: []
-        };
-
-        const directPeople = persons.filter((person) => directRelationshipsResponse.data.some((relationship) => {
-          const relatedPersonId = relationship.personId === selectedPerson.id ? relationship.relatedPersonId : relationship.personId;
-          return person.id === relatedPersonId;
-        }));
-
-        const relatedPeople = directPeople.map((person) => {
-          const directRelationship = directRelationshipsResponse.data.find((relationship) => {
-            const relatedPersonId = relationship.personId === selectedPerson.id ? relationship.relatedPersonId : relationship.personId;
-            return relatedPersonId === person.id;
-          });
-
-          const relationshipType = normalizeRelationshipType(directRelationship?.relationshipType ?? directRelationship?.relationshipTypeId ?? '');
-          const isParent = ['1', '2', '14', '20', '21', '23', '25'].includes(relationshipType)
-            || relationshipType.includes('father') || relationshipType.includes('mother') || relationshipType.includes('parent') || relationshipType.includes('guardian');
-          const isSpouse = ['7', '8', '16', '17'].includes(relationshipType)
-            || relationshipType.includes('spouse') || relationshipType.includes('husband') || relationshipType.includes('wife') || relationshipType.includes('partner');
-          const isChild = ['3', '4', '15', '22', '24', '31', '32'].includes(relationshipType)
-            || relationshipType.includes('child') || relationshipType.includes('son') || relationshipType.includes('daughter') || relationshipType.includes('adopted') || relationshipType.includes('step');
-          const isSibling = ['5', '6', '18', '19'].includes(relationshipType)
-            || relationshipType.includes('sibling') || relationshipType.includes('brother') || relationshipType.includes('sister');
-          return { person, isParent, isSpouse, isChild, isSibling };
-        });
-
-        rootNode.children = relatedPeople
-          .sort((left, right) => Number(right.isSpouse) - Number(left.isSpouse) || Number(right.isParent) - Number(left.isParent) || Number(right.isChild) - Number(left.isChild))
-          .map(({ person, isParent, isSpouse, isChild, isSibling }) => ({
-            name: getDisplayName(person),
-            attributes: { personId: person.id, gender: person.gender === 2 ? 'Female' : person.gender === 1 ? 'Male' : '' },
-            treeRole: isParent ? 'parent' : isSpouse ? 'spouse' : isChild ? 'child' : isSibling ? 'sibling' : undefined,
-            children: isChild ? [rootNode] : undefined
-          }));
-
-        const directEdges = directRelationshipsResponse.data.map((relationship) => ({
-          id: relationship.id,
-          personId: relationship.personId,
-          relatedPersonId: relationship.relatedPersonId,
-          relationshipType: relationship.relationshipType ?? relationship.relationshipTypeId ?? 'Related'
-        }));
-
-        setTreeData([rootNode]);
-        setTreeRelationships(directEdges);
-        setView('full');
-        setAncestorGenerations([]);
-        setDescendantGenerations([]);
-        return;
-      } catch {
-        // fall through to full family tree if focused direct relationships cannot be loaded
-      }
-    }
-
     try {
       const response = await apiClient.get(`/Relationships/family/${activeFamilyId}/tree`);
       const nodes: TreeNode[] = (response.data.nodes ?? []).map((node: TreeNode) => ({
@@ -1028,14 +966,6 @@ export default function FamilyTreePage() {
 
     void loadFocusedView(view);
   }, [generationDepth, selectedPerson, selectedFamily, view]);
-
-  useEffect(() => {
-    if (!selectedPerson || !selectedFamily || view !== 'full') {
-      return;
-    }
-
-    void loadTree();
-  }, [selectedPerson]);
 
   useEffect(() => {
     if (!selectedFamily) return;
