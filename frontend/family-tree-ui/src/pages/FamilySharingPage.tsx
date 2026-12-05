@@ -1,8 +1,9 @@
-import { Button, MenuItem, Stack, TextField, Typography } from '@mui/material';
-import { useState } from 'react';
+import { Alert, Autocomplete, Box, Button, Chip, Divider, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
+import { useEffect, useState } from 'react';
 import PageCard from '../components/PageCard';
 import { apiClient } from '../services/apiClient';
 
+type FamilyOption = { id: string; familyName: string };
 type Share = {
   id: string;
   sharedWithUserId: string;
@@ -20,62 +21,130 @@ const accessLevels = [
 ];
 
 export default function FamilySharingPage() {
-  const [familyId, setFamilyId] = useState('');
+  const [families, setFamilies] = useState<FamilyOption[]>([]);
+  const [family, setFamily] = useState<FamilyOption | null>(null);
   const [userId, setUserId] = useState('');
   const [accessLevel, setAccessLevel] = useState(5);
   const [expiryDate, setExpiryDate] = useState('');
   const [notes, setNotes] = useState('');
   const [shares, setShares] = useState<Share[]>([]);
   const [message, setMessage] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    apiClient.get<FamilyOption[]>('/Families', { params: { pageNumber: 1, pageSize: 500 } })
+      .then((response) => setFamilies(response.data ?? []))
+      .catch(() => setMessage('Unable to load families.'));
+  }, []);
 
   const loadShares = async () => {
-    if (!familyId) return;
+    if (!family) {
+      setMessage('Choose a family to view its access list.');
+      return;
+    }
+    setIsLoading(true);
     try {
-      const response = await apiClient.get<Share[]>(`/FamilySharing/family/${familyId}`);
-      setShares(response.data);
+      const response = await apiClient.get<Share[]>(`/FamilySharing/family/${family.id}`);
+      setShares(response.data ?? []);
       setMessage('');
     } catch {
       setMessage('Unable to load family access.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
   const shareFamily = async () => {
+    if (!family || !userId.trim()) {
+      setMessage('Choose a family and enter the recipient user ID.');
+      return;
+    }
+    setIsSaving(true);
+    setMessage('');
     try {
       await apiClient.post('/FamilySharing', {
-        familyId,
-        sharedWithUserId: userId,
+        familyId: family.id,
+        sharedWithUserId: userId.trim(),
         accessLevel,
         expiryDate: expiryDate || null,
         notes: notes || null
       });
-      setMessage('Family access updated.');
+      setUserId('');
+      setNotes('');
       await loadShares();
+      setMessage('Family access granted successfully.');
     } catch {
-      setMessage('Unable to update family access.');
+      setMessage('Unable to update family access. Check the recipient ID and your permissions.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
   return (
     <PageCard title="Family Sharing">
-      <Stack spacing={2}>
-        <TextField label="Family ID" value={familyId} onChange={(event) => setFamilyId(event.target.value)} fullWidth />
-        <TextField label="User ID" value={userId} onChange={(event) => setUserId(event.target.value)} fullWidth />
-        <TextField select label="Access level" value={accessLevel} onChange={(event) => setAccessLevel(Number(event.target.value))} fullWidth>
-          {accessLevels.map((level) => <MenuItem key={level.value} value={level.value}>{level.label}</MenuItem>)}
-        </TextField>
-        <TextField type="date" label="Expiry date (optional)" value={expiryDate} onChange={(event) => setExpiryDate(event.target.value)} InputLabelProps={{ shrink: true }} fullWidth />
-        <TextField label="Notes" value={notes} onChange={(event) => setNotes(event.target.value)} fullWidth />
-        <Stack direction="row" spacing={1}>
-          <Button variant="contained" onClick={shareFamily}>Grant Access</Button>
-          <Button variant="outlined" onClick={loadShares}>Load Access List</Button>
+      <Stack spacing={3}>
+        <Typography variant="body2" color="text.secondary">
+          Invite relatives to collaborate on your archive and choose what level of access they should have.
+        </Typography>
+        <Autocomplete
+          options={families}
+          value={family}
+          onChange={(_, value) => { setFamily(value); setShares([]); setMessage(''); }}
+          getOptionLabel={(option) => option.familyName}
+          isOptionEqualToValue={(option, value) => option.id === value.id}
+          renderInput={(params) => <TextField {...params} label="Family" placeholder="Search family names" />}
+        />
+        <Divider />
+        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Grant access</Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
+          <TextField
+            label="Recipient user ID"
+            value={userId}
+            onChange={(event) => setUserId(event.target.value)}
+            fullWidth
+            helperText="Enter the account ID of the person you want to invite."
+          />
+          <TextField select label="Access level" value={accessLevel} onChange={(event) => setAccessLevel(Number(event.target.value))} fullWidth>
+            {accessLevels.map((level) => <MenuItem key={level.value} value={level.value}>{level.label}</MenuItem>)}
+          </TextField>
+        </Box>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
+          <TextField type="date" label="Access expires (optional)" value={expiryDate} onChange={(event) => setExpiryDate(event.target.value)} InputLabelProps={{ shrink: true }} fullWidth />
+          <TextField label="Note (optional)" value={notes} onChange={(event) => setNotes(event.target.value)} fullWidth />
+        </Box>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
+          <Button variant="contained" onClick={() => void shareFamily()} disabled={!family || !userId.trim() || isSaving}>
+            {isSaving ? 'Saving…' : 'Grant access'}
+          </Button>
+          <Button variant="outlined" onClick={() => void loadShares()} disabled={!family || isLoading}>
+            {isLoading ? 'Loading…' : 'Refresh access list'}
+          </Button>
         </Stack>
-        {shares.map((share) => (
-          <Typography key={share.id} variant="body2">
-            {share.sharedWithUserId} - {accessLevels.find((level) => level.value === share.accessLevel)?.label || 'Unknown'}
-            {share.expiryDate ? ` until ${new Date(share.expiryDate).toLocaleDateString()}` : ''}
-          </Typography>
-        ))}
-        {message && <Typography color={message.startsWith('Unable') ? 'error' : 'success'}>{message}</Typography>}
+        {message && <Alert severity={message.startsWith('Unable') ? 'error' : 'success'}>{message}</Alert>}
+        <Divider />
+        <Stack direction="row" justifyContent="space-between" alignItems="center">
+          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>People with access</Typography>
+          <Chip size="small" label={shares.length} />
+        </Stack>
+        {shares.length ? shares.map((share) => (
+          <Paper key={share.id} variant="outlined" sx={{ p: 1.75, borderRadius: 2 }}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{share.sharedWithUserId}</Typography>
+                {share.notes && <Typography variant="caption" color="text.secondary">{share.notes}</Typography>}
+              </Box>
+              <Chip size="small" label={accessLevels.find((level) => level.value === share.accessLevel)?.label || 'Unknown access'} />
+              <Typography variant="caption" color="text.secondary">
+                {share.expiryDate ? `Expires ${new Date(share.expiryDate).toLocaleDateString()}` : 'No expiry'}
+              </Typography>
+            </Stack>
+          </Paper>
+        )) : (
+          <Box sx={{ py: 3, textAlign: 'center', border: '1px dashed', borderColor: 'divider', borderRadius: 2 }}>
+            <Typography variant="body2" color="text.secondary">{family ? 'No one has been granted access to this family yet.' : 'Choose a family to manage sharing permissions.'}</Typography>
+          </Box>
+        )}
       </Stack>
     </PageCard>
   );
