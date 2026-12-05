@@ -6,6 +6,7 @@ using FamilyTree.Domain.Enums;
 using FamilyTree.Domain.Interfaces;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 namespace FamilyTree.Application.Handlers.Queries;
 
@@ -14,19 +15,23 @@ public class GlobalFamilySearchQueryHandler : IRequestHandler<GlobalFamilySearch
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserService? _currentUserService;
     private readonly IFamilyAccessService? _familyAccessService;
+    private readonly IConfiguration? _configuration;
 
     public GlobalFamilySearchQueryHandler(
         IUnitOfWork unitOfWork,
         ICurrentUserService? currentUserService = null,
-        IFamilyAccessService? familyAccessService = null)
+        IFamilyAccessService? familyAccessService = null,
+        IConfiguration? configuration = null)
     {
         _unitOfWork = unitOfWork;
         _currentUserService = currentUserService;
         _familyAccessService = familyAccessService;
+        _configuration = configuration;
     }
 
     public async Task<IEnumerable<GlobalSearchResultDto>> Handle(GlobalFamilySearchQuery request, CancellationToken cancellationToken)
     {
+        var term = request.SearchTerm.Trim();
         var peopleQuery = _unitOfWork.Repository<Person>().GetQueryable()
             .Include(person => person.FamilyMemberships)
             .Include(person => person.Locations)
@@ -35,6 +40,62 @@ public class GlobalFamilySearchQueryHandler : IRequestHandler<GlobalFamilySearch
                 .ThenInclude(relationship => relationship.RelatedPerson)
             .Include(person => person.RelationshipsAsTarget)
                 .ThenInclude(relationship => relationship.Person);
+
+        if (!string.IsNullOrWhiteSpace(term))
+        {
+            var pattern = $"%{EscapeLikePattern(term)}%";
+            var events = _unitOfWork.Repository<FamilyEvent>().GetQueryable();
+            var relatedTextMatches =
+                person.Locations.Any(location =>
+                    EF.Functions.Like(location.LocationName, pattern) ||
+                    EF.Functions.Like(location.City ?? string.Empty, pattern) ||
+                    EF.Functions.Like(location.State ?? string.Empty, pattern) ||
+                    EF.Functions.Like(location.Country ?? string.Empty, pattern) ||
+                    EF.Functions.Like(location.Village ?? string.Empty, pattern)) ||
+                person.Documents.Any(document =>
+                    EF.Functions.Like(document.DocumentName, pattern) ||
+                    EF.Functions.Like(document.DocumentType, pattern) ||
+                    EF.Functions.Like(document.Description ?? string.Empty, pattern)) ||
+                person.RelationshipsAsSource.Any(relationship => relationship.RelatedPerson != null &&
+                    (EF.Functions.Like(relationship.RelatedPerson.FirstName, pattern) ||
+                     EF.Functions.Like(relationship.RelatedPerson.LastName, pattern))) ||
+                person.RelationshipsAsTarget.Any(relationship => relationship.Person != null &&
+                    (EF.Functions.Like(relationship.Person.FirstName, pattern) ||
+                     EF.Functions.Like(relationship.Person.LastName, pattern))) ||
+                events.Any(eventItem => eventItem.PersonId == person.Id &&
+                    (EF.Functions.Like(eventItem.Title, pattern) ||
+                     EF.Functions.Like(eventItem.Description ?? string.Empty, pattern))) ||
+                events.Any(eventItem => eventItem.FamilyId == person.FamilyId &&
+                    (EF.Functions.Like(eventItem.Title, pattern) ||
+                     EF.Functions.Like(eventItem.Description ?? string.Empty, pattern)));
+
+            if (_configuration?.GetValue<bool>("Search:UseSqlServerFullText") == true)
+            {
+                var fullTextCondition = string.Join(" AND ", term.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(word => $"\"{word.Replace("\"", string.Empty)}*\""));
+                peopleQuery = peopleQuery.Where(person =>
+                    EF.Functions.Contains(person.FirstName, fullTextCondition) ||
+                    EF.Functions.Contains(person.MiddleName ?? string.Empty, fullTextCondition) ||
+                    EF.Functions.Contains(person.LastName, fullTextCondition) ||
+                    EF.Functions.Contains(person.Biography ?? string.Empty, fullTextCondition) ||
+                    EF.Functions.Contains(person.Occupation ?? string.Empty, fullTextCondition) ||
+                    EF.Functions.Contains(person.Education ?? string.Empty, fullTextCondition) ||
+                    relatedTextMatches);
+            }
+            else
+            {
+                peopleQuery = peopleQuery.Where(person =>
+                    EF.Functions.Like(person.FirstName, pattern) ||
+                    EF.Functions.Like(person.MiddleName ?? string.Empty, pattern) ||
+                    EF.Functions.Like(person.LastName, pattern) ||
+                    EF.Functions.Like(person.Biography ?? string.Empty, pattern) ||
+                    EF.Functions.Like(person.Occupation ?? string.Empty, pattern) ||
+                    EF.Functions.Like(person.Education ?? string.Empty, pattern) ||
+                    (person.Family != null && EF.Functions.Like(person.Family.FamilyName, pattern)) ||
+                    (!person.HideEmail && EF.Functions.Like(person.Email ?? string.Empty, pattern)) ||
+                    relatedTextMatches);
+            }
+        }
 
         var people = await peopleQuery.ToListAsync(cancellationToken);
         var accessibleFamiliesByPerson = new Dictionary<Guid, HashSet<Guid>>();
@@ -122,7 +183,6 @@ public class GlobalFamilySearchQueryHandler : IRequestHandler<GlobalFamilySearch
             .ToDictionaryAsync(family => family.Id, family => family.FamilyName, cancellationToken);
 
         var generations = CalculateGenerations(people, cancellationToken);
-        var term = request.SearchTerm.Trim();
         var visiblePersonIds = people.Select(person => person.Id).ToHashSet();
         var results = people.Where(person => Matches(person, term, request, events, generations, visiblePersonIds));
 
@@ -253,6 +313,9 @@ public class GlobalFamilySearchQueryHandler : IRequestHandler<GlobalFamilySearch
                                      Contains(eventItem.Description, term) ||
                                      Contains(eventItem.EventType.ToString(), term));
     }
+
+    private static string EscapeLikePattern(string value) =>
+        value.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
 
     private static bool Contains(string? value, string term) =>
         value?.Contains(term, StringComparison.OrdinalIgnoreCase) == true;
