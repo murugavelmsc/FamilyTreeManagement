@@ -21,9 +21,9 @@ export default function AccountRecoveryPage() {
     setError('');
     try {
       await request();
-      setMessage(success);
+      setMessage(t(success));
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError));
+      setError(t(getApiErrorMessage(requestError)));
     } finally {
       setBusy('');
     }
