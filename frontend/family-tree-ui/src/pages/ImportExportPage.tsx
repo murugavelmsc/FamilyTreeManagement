@@ -1,6 +1,7 @@
 import { Autocomplete, Button, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient } from '../services/apiClient';
 
 type FamilyOption = {
@@ -26,6 +27,7 @@ const importFormats = [
 ];
 
 export default function ImportExportPage() {
+  const { t } = useLanguage();
   const [families, setFamilies] = useState<FamilyOption[]>([]);
   const [family, setFamily] = useState<FamilyOption | null>(null);
   const [exportFormat, setExportFormat] = useState<TransferFormat>('gedcom');
@@ -108,7 +110,7 @@ export default function ImportExportPage() {
   };
 
   return (
-    <PageCard title="Import / Export">
+    <PageCard title={t("Import / Export")}>
       <Stack spacing={3}>
         <Typography color="text.secondary">
           Move a family tree between genealogy systems with GEDCOM, or use CSV and JSON for data exchange.
