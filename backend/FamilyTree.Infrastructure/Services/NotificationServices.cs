@@ -93,10 +93,12 @@ public sealed class SignalRFamilyRealtimeService : IFamilyRealtimeService
 public sealed class SignalRNotificationService : INotificationService
 {
     private readonly IHubContext<NotificationHub> _hubContext;
+    private readonly FamilyTreeDbContext _dbContext;
 
-    public SignalRNotificationService(IHubContext<NotificationHub> hubContext)
+    public SignalRNotificationService(IHubContext<NotificationHub> hubContext, FamilyTreeDbContext dbContext)
     {
         _hubContext = hubContext;
+        _dbContext = dbContext;
     }
 
     public string Channel => "signalr";
@@ -104,6 +106,10 @@ public sealed class SignalRNotificationService : INotificationService
     public async Task SendAsync(NotificationMessage message, CancellationToken cancellationToken = default)
     {
         if (!message.UserId.HasValue) return;
+        var enabled = await _dbContext.Users.AsNoTracking()
+            .AnyAsync(user => user.Id == message.UserId.Value && user.IsActive && user.PushNotificationsEnabled,
+                cancellationToken);
+        if (!enabled) return;
         await _hubContext.Clients.User(message.UserId.Value.ToString()).SendAsync("notification", message, cancellationToken);
     }
 }
