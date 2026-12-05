@@ -14,10 +14,11 @@ type ReportType = 'tree' | 'person' | 'book';
 const relationshipNames = ['', 'Father', 'Mother', 'Son', 'Daughter', 'Brother', 'Sister', 'Husband', 'Wife', 'Grandfather', 'Grandmother', 'Uncle', 'Aunt', 'Cousin', 'Parent', 'Child', 'Spouse', 'Partner'];
 const eventNames = ['', 'Birth', 'Marriage', 'Divorce', 'Death', 'Graduation', 'Migration', 'Employment', 'Military Service', 'Anniversary', 'Family Reunion', 'Other'];
 const nameOf = (person: Person) => person.displayName || [person.firstName, person.middleName, person.lastName].filter(Boolean).join(' ');
-const formatDate = (value?: string) => value ? new Date(value).toLocaleDateString() : 'Not recorded';
+const formatDate = (value: string | undefined, locale: string) => value ? new Date(value).toLocaleDateString(locale) : 'Not recorded';
 
 export default function ReportsPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locale = language === 'ta' ? 'ta-IN' : language === 'hi' ? 'hi-IN' : 'en-GB';
   const [families, setFamilies] = useState<FamilyOption[]>([]);
   const [familyId, setFamilyId] = useState('');
   const [reportType, setReportType] = useState<ReportType>('tree');
@@ -157,10 +158,10 @@ export default function ReportsPage() {
             <Typography variant="h6">{t("Parents, spouse, children, and siblings")}</Typography>
             {personRelationships.map((relationship, index) => {
               const relatedId = relationship.personId === personId ? relationship.relatedPersonId : relationship.personId;
-              return <Typography key={`${relatedId}-${index}`}>{relationshipNames[relationship.relationshipType] || 'Relationship'}: {peopleById.get(relatedId) ? nameOf(peopleById.get(relatedId)!) : 'Unknown'}</Typography>;
+              return <Typography key={`${relatedId}-${index}`}>{t(relationshipNames[relationship.relationshipType] || 'Relationship')}: {peopleById.get(relatedId) ? nameOf(peopleById.get(relatedId)!) : 'Unknown'}</Typography>;
             })}
             <Typography variant="h6" sx={{ mt: 2 }}>{t("Events")}</Typography>
-            {personEvents.length ? personEvents.map((event) => <Typography key={event.id}>{eventNames[event.eventType] || 'Event'}: {event.title} ({formatDate(event.eventDate)})</Typography>) : <Typography color="text.secondary">{t("No events recorded.")}</Typography>}
+            {personEvents.length ? personEvents.map((event) => <Typography key={event.id}>{t(eventNames[event.eventType] || 'Event')}: {event.title} ({formatDate(event.eventDate, locale)})</Typography>) : <Typography color="text.secondary">{t("No events recorded.")}</Typography>}
             <Typography variant="h6" sx={{ mt: 2 }}>{t("Locations")}</Typography>
             {locations.length ? locations.map((location) => <Typography key={location.id}>{location.locationName}, {[location.city, location.state, location.country].filter(Boolean).join(', ')}</Typography>) : <Typography color="text.secondary">{t("No locations recorded.")}</Typography>}
           </Box>
@@ -172,8 +173,8 @@ export default function ReportsPage() {
             <Divider />
             <Box><Typography variant="h5">{t("Family Introduction")}</Typography><Typography>{family?.description || 'A record of the family history and members.'}</Typography></Box>
             <Box><Typography variant="h5">{t("Family Tree and Generations")}</Typography>{generationRows.map((generation, index) => <Typography key={index}>Generation {index + 1}: {generation.join(', ')}</Typography>)}</Box>
-            <Box><Typography variant="h5">{t("Member Profiles")}</Typography>{people.map((person) => <Typography key={person.id}>{nameOf(person)} | Born {formatDate(person.dateOfBirth)} | {person.isAlive ?? !person.dateOfDeath ? 'Living' : `Died ${formatDate(person.dateOfDeath)}`}</Typography>)}</Box>
-            <Box><Typography variant="h5">{t("Timeline and Historical Events")}</Typography>{events.map((event) => <Typography key={event.id}>{formatDate(event.eventDate)} | {event.title}</Typography>)}</Box>
+            <Box><Typography variant="h5">{t("Member Profiles")}</Typography>{people.map((person) => <Typography key={person.id}>{nameOf(person)} | {t('Born')} {formatDate(person.dateOfBirth, locale)} | {person.isAlive ?? !person.dateOfDeath ? t('Living') : `${t('Died')} ${formatDate(person.dateOfDeath, locale)}`}</Typography>)}</Box>
+            <Box><Typography variant="h5">{t("Timeline and Historical Events")}</Typography>{events.map((event) => <Typography key={event.id}>{formatDate(event.eventDate, locale)} | {event.title}</Typography>)}</Box>
             <Box><Typography variant="h5">{t("Family Locations and Photos")}</Typography><Typography>{t("Locations and uploaded family media are preserved in the family record.")}</Typography></Box>
           </Stack>
         )}
