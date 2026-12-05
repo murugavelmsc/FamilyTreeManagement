@@ -1430,7 +1430,7 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
-                        .HasDefaultValue(true);
+                        .HasDefaultValue(false);
 
                     b.Property<bool>("EmailNotificationsEnabled")
                         .ValueGeneratedOnAdd()
