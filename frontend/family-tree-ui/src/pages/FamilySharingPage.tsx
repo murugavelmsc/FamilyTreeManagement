@@ -95,25 +95,25 @@ export default function FamilySharingPage() {
           onChange={(_, value) => { setFamily(value); setShares([]); setMessage(''); }}
           getOptionLabel={(option) => option.familyName}
           isOptionEqualToValue={(option, value) => option.id === value.id}
-          renderInput={(params) => <TextField {...params} label="Family" placeholder="Search family names" />}
+          renderInput={(params) => <TextField {...params} label={t("Family")} placeholder={t("Search family names")} />}
         />
         <Divider />
-        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Grant access</Typography>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{t("Grant access")}</Typography>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
           <TextField
-            label="Recipient user ID"
+            label={t("Recipient user ID")}
             value={userId}
             onChange={(event) => setUserId(event.target.value)}
             fullWidth
-            helperText="Enter the account ID of the person you want to invite."
+            helperText={t("Enter the account ID of the person you want to invite.")}
           />
-          <TextField select label="Access level" value={accessLevel} onChange={(event) => setAccessLevel(Number(event.target.value))} fullWidth>
+          <TextField select label={t("Access level")} value={accessLevel} onChange={(event) => setAccessLevel(Number(event.target.value))} fullWidth>
             {accessLevels.map((level) => <MenuItem key={level.value} value={level.value}>{level.label}</MenuItem>)}
           </TextField>
         </Box>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-          <TextField type="date" label="Access expires (optional)" value={expiryDate} onChange={(event) => setExpiryDate(event.target.value)} InputLabelProps={{ shrink: true }} fullWidth />
-          <TextField label="Note (optional)" value={notes} onChange={(event) => setNotes(event.target.value)} fullWidth />
+          <TextField type="date" label={t("Access expires (optional)")} value={expiryDate} onChange={(event) => setExpiryDate(event.target.value)} InputLabelProps={{ shrink: true }} fullWidth />
+          <TextField label={t("Note (optional)")} value={notes} onChange={(event) => setNotes(event.target.value)} fullWidth />
         </Box>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
           <Button variant="contained" onClick={() => void shareFamily()} disabled={!family || !userId.trim() || isSaving}>
@@ -126,7 +126,7 @@ export default function FamilySharingPage() {
         {message && <Alert severity={message.startsWith('Unable') ? 'error' : 'success'}>{message}</Alert>}
         <Divider />
         <Stack direction="row" justifyContent="space-between" alignItems="center">
-          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>People with access</Typography>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{t("People with access")}</Typography>
           <Chip size="small" label={shares.length} />
         </Stack>
         {shares.length ? shares.map((share) => (
