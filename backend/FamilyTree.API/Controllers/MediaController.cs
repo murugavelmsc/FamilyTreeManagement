@@ -98,20 +98,16 @@ public class MediaController : ControllerBase
                 if (image.Width > 12000 || image.Height > 12000)
                     return BadRequest("Image dimensions cannot exceed 12,000 by 12,000 pixels.");
 
-                image.Mutate(context => context.AutoOrient().Resize(new ResizeOptions
-                {
-                    Size = new Size(320, 320),
-                    Mode = ResizeMode.Max
-                }));
+                image.Mutate(context => context.AutoOrient());
 
+                // Preserve the full-resolution original (after orientation normalization).
                 await using var normalizedStream = new MemoryStream();
-                await image.SaveAsJpegAsync(normalizedStream, new JpegEncoder { Quality = 85 }, cancellationToken);
+                await image.SaveAsJpegAsync(normalizedStream, new JpegEncoder { Quality = 90 }, cancellationToken);
                 normalizedStream.Position = 0;
                 filePath = await blobStorage.UploadAsync(normalizedStream, $"{Guid.NewGuid():N}.jpg", "image/jpeg", cancellationToken);
 
-                normalizedStream.Position = 0;
-                using var thumbnail = await Image.LoadAsync(normalizedStream, cancellationToken);
-                thumbnail.Mutate(context => context.Resize(new ResizeOptions
+                // Generate a separate thumbnail without degrading the stored original.
+                using var thumbnail = image.Clone(context => context.Resize(new ResizeOptions
                 {
                     Size = new Size(320, 320),
                     Mode = ResizeMode.Max
