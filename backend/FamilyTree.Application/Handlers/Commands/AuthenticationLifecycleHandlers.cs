@@ -6,6 +6,7 @@ using FamilyTree.Domain.Entities;
 using FamilyTree.Domain.Interfaces;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace FamilyTree.Application.Handlers.Commands;
 
