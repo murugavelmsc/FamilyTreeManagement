@@ -432,7 +432,7 @@ export default function PersonManagementPage() {
               onChange={(_, value) => handleSelectFamily(value)}
               getOptionLabel={(option) => option.familyName}
               isOptionEqualToValue={(option, value) => option.id === value.id}
-              renderInput={(params) => <TextField {...params} label="Family Name" fullWidth />}
+              renderInput={(params) => <TextField {...params} label={t("Family Name")} fullWidth />}
             />
             {selectedFamily && !isUpdating && (
               <Autocomplete
@@ -441,27 +441,27 @@ export default function PersonManagementPage() {
                 onChange={(_, value) => handleSelectPerson(value)}
                 getOptionLabel={(option) => `${option.firstName} ${option.lastName}`.trim()}
                 isOptionEqualToValue={(option, value) => option.id === value.id}
-                renderInput={(params) => <TextField {...params} label="Select Person to Update" fullWidth />}
+                renderInput={(params) => <TextField {...params} label={t("Select Person to Update")} fullWidth />}
               />
             )}
-            <TextField label="First Name" value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} fullWidth />
-            <TextField label="Middle Name" value={form.middleName} onChange={(e) => setForm({ ...form, middleName: e.target.value })} fullWidth />
-            <TextField label="Last Name" value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} fullWidth />
+            <TextField label={t("First Name")} value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} fullWidth />
+            <TextField label={t("Middle Name")} value={form.middleName} onChange={(e) => setForm({ ...form, middleName: e.target.value })} fullWidth />
+            <TextField label={t("Last Name")} value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} fullWidth />
             <TextField
               select
-              label="Gender"
+              label={t("Gender")}
               value={form.gender}
               onChange={(e) => setForm({ ...form, gender: Number(e.target.value) })}
               fullWidth
             >
-              <MenuItem value={0}>Unknown</MenuItem>
-              <MenuItem value={1}>Male</MenuItem>
-              <MenuItem value={2}>Female</MenuItem>
-              <MenuItem value={3}>Other</MenuItem>
+              <MenuItem value={0}>{t("Unknown")}</MenuItem>
+              <MenuItem value={1}>{t("Male")}</MenuItem>
+              <MenuItem value={2}>{t("Female")}</MenuItem>
+              <MenuItem value={3}>{t("Other")}</MenuItem>
             </TextField>
             <TextField
               type="date"
-              label="Date of Birth"
+              label={t("Date of Birth")}
               value={form.dateOfBirth}
               onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
               fullWidth
@@ -469,74 +469,74 @@ export default function PersonManagementPage() {
             />
             <TextField
               select
-              label="Birth date precision"
+              label={t("Birth date precision")}
               value={form.dateOfBirthPrecision}
               onChange={(e) => setForm({ ...form, dateOfBirthPrecision: Number(e.target.value) })}
               fullWidth
             >
-              <MenuItem value={0}>Exact</MenuItem>
-              <MenuItem value={1}>Month and year</MenuItem>
-              <MenuItem value={2}>Year only</MenuItem>
-              <MenuItem value={3}>Approximate</MenuItem>
-              <MenuItem value={4}>Unknown</MenuItem>
+              <MenuItem value={0}>{t("Exact")}</MenuItem>
+              <MenuItem value={1}>{t("Month and year")}</MenuItem>
+              <MenuItem value={2}>{t("Year only")}</MenuItem>
+              <MenuItem value={3}>{t("Approximate")}</MenuItem>
+              <MenuItem value={4}>{t("Unknown")}</MenuItem>
             </TextField>
             <TextField
-              label="Age"
+              label={t("Age")}
               value={selectedPerson?.age ?? calculateAgeFromDob(form.dateOfBirth)}
               InputProps={{ readOnly: true }}
               fullWidth
               helperText={form.dateOfBirth ? 'Calculated from DOB and today\'s date' : 'Add a DOB to calculate age'}
             />
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-              <TextField type="date" label="Date of Death" value={form.dateOfDeath} onChange={(e) => setForm({ ...form, dateOfDeath: e.target.value })} InputLabelProps={{ shrink: true }} fullWidth />
+              <TextField type="date" label={t("Date of Death")} value={form.dateOfDeath} onChange={(e) => setForm({ ...form, dateOfDeath: e.target.value })} InputLabelProps={{ shrink: true }} fullWidth />
             </Stack>
             <TextField
               select
-              label="Death date precision"
+              label={t("Death date precision")}
               value={form.dateOfDeathPrecision}
               onChange={(e) => setForm({ ...form, dateOfDeathPrecision: Number(e.target.value) })}
               fullWidth
             >
-              <MenuItem value={0}>Exact</MenuItem>
-              <MenuItem value={1}>Month and year</MenuItem>
-              <MenuItem value={2}>Year only</MenuItem>
-              <MenuItem value={3}>Approximate</MenuItem>
-              <MenuItem value={4}>Unknown</MenuItem>
+              <MenuItem value={0}>{t("Exact")}</MenuItem>
+              <MenuItem value={1}>{t("Month and year")}</MenuItem>
+              <MenuItem value={2}>{t("Year only")}</MenuItem>
+              <MenuItem value={3}>{t("Approximate")}</MenuItem>
+              <MenuItem value={4}>{t("Unknown")}</MenuItem>
             </TextField>
             {!form.dateOfDeath && (
               <FormControlLabel
                 control={<Switch checked={form.isDeceased} onChange={(e) => setForm({ ...form, isDeceased: e.target.checked })} />}
-                label="Deceased (date unknown)"
+                label={t("Deceased (date unknown)")}
               />
             )}
-            <TextField label="Birth Place" value={form.placeOfBirth} onChange={(e) => setForm({ ...form, placeOfBirth: e.target.value })} fullWidth />
-            <TextField label="Death Place" value={form.placeOfDeath} onChange={(e) => setForm({ ...form, placeOfDeath: e.target.value })} fullWidth />
-            <TextField label="Occupation" value={form.occupation} onChange={(e) => setForm({ ...form, occupation: e.target.value })} fullWidth />
-            <TextField label="Education" value={form.education} onChange={(e) => setForm({ ...form, education: e.target.value })} fullWidth />
-            <TextField label="Biography" value={form.biography} onChange={(e) => setForm({ ...form, biography: e.target.value })} fullWidth multiline minRows={3} />
-            <TextField label="Notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} fullWidth multiline minRows={2} />
+            <TextField label={t("Birth Place")} value={form.placeOfBirth} onChange={(e) => setForm({ ...form, placeOfBirth: e.target.value })} fullWidth />
+            <TextField label={t("Death Place")} value={form.placeOfDeath} onChange={(e) => setForm({ ...form, placeOfDeath: e.target.value })} fullWidth />
+            <TextField label={t("Occupation")} value={form.occupation} onChange={(e) => setForm({ ...form, occupation: e.target.value })} fullWidth />
+            <TextField label={t("Education")} value={form.education} onChange={(e) => setForm({ ...form, education: e.target.value })} fullWidth />
+            <TextField label={t("Biography")} value={form.biography} onChange={(e) => setForm({ ...form, biography: e.target.value })} fullWidth multiline minRows={3} />
+            <TextField label={t("Notes")} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} fullWidth multiline minRows={2} />
             <TextField
-              label="Email"
+              label={t("Email")}
               type="email"
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
               fullWidth
             />
             <TextField
-              label="Phone"
+              label={t("Phone")}
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
               fullWidth
             />
             <TextField
-              label="Profile Image URL"
+              label={t("Profile Image URL")}
               value={form.profileImage}
               onChange={(e) => {
                 setForm({ ...form, profileImage: e.target.value });
                 setImagePreview(e.target.value);
               }}
               fullWidth
-              placeholder="https://example.com/image.jpg"
+              placeholder={t("https://example.com/image.jpg")}
             />
             <Stack direction="row" spacing={2} alignItems="center">
               <Button variant="outlined" component="label" fullWidth>
@@ -556,28 +556,28 @@ export default function PersonManagementPage() {
                 />
               )}
             </Stack>
-            <TextField select label="Person visibility" value={form.visibility} onChange={(e) => setForm({ ...form, visibility: Number(e.target.value) })} fullWidth>
-              <MenuItem value={1}>Public</MenuItem>
-              <MenuItem value={2}>Family Only</MenuItem>
-              <MenuItem value={3}>Restricted</MenuItem>
-              <MenuItem value={4}>Private</MenuItem>
+            <TextField select label={t("Person visibility")} value={form.visibility} onChange={(e) => setForm({ ...form, visibility: Number(e.target.value) })} fullWidth>
+              <MenuItem value={1}>{t("Public")}</MenuItem>
+              <MenuItem value={2}>{t("Family Only")}</MenuItem>
+              <MenuItem value={3}>{t("Restricted")}</MenuItem>
+              <MenuItem value={4}>{t("Private")}</MenuItem>
             </TextField>
             <Stack direction={{ xs: 'column', sm: 'row' }} useFlexGap flexWrap="wrap">
-              <FormControlLabel control={<Switch checked={form.hideDateOfBirth} onChange={(e) => setForm({ ...form, hideDateOfBirth: e.target.checked })} />} label="Hide DOB" />
-              <FormControlLabel control={<Switch checked={form.hidePhone} onChange={(e) => setForm({ ...form, hidePhone: e.target.checked })} />} label="Hide phone" />
-              <FormControlLabel control={<Switch checked={form.hideEmail} onChange={(e) => setForm({ ...form, hideEmail: e.target.checked })} />} label="Hide email" />
-              <FormControlLabel control={<Switch checked={form.hideAddress} onChange={(e) => setForm({ ...form, hideAddress: e.target.checked })} />} label="Hide address" />
-              <FormControlLabel control={<Switch checked={form.hideDocuments} onChange={(e) => setForm({ ...form, hideDocuments: e.target.checked })} />} label="Hide documents" />
-              <FormControlLabel control={<Switch checked={form.hideProfile} onChange={(e) => setForm({ ...form, hideProfile: e.target.checked })} />} label="Hide profile" />
+              <FormControlLabel control={<Switch checked={form.hideDateOfBirth} onChange={(e) => setForm({ ...form, hideDateOfBirth: e.target.checked })} />} label={t("Hide DOB")} />
+              <FormControlLabel control={<Switch checked={form.hidePhone} onChange={(e) => setForm({ ...form, hidePhone: e.target.checked })} />} label={t("Hide phone")} />
+              <FormControlLabel control={<Switch checked={form.hideEmail} onChange={(e) => setForm({ ...form, hideEmail: e.target.checked })} />} label={t("Hide email")} />
+              <FormControlLabel control={<Switch checked={form.hideAddress} onChange={(e) => setForm({ ...form, hideAddress: e.target.checked })} />} label={t("Hide address")} />
+              <FormControlLabel control={<Switch checked={form.hideDocuments} onChange={(e) => setForm({ ...form, hideDocuments: e.target.checked })} />} label={t("Hide documents")} />
+              <FormControlLabel control={<Switch checked={form.hideProfile} onChange={(e) => setForm({ ...form, hideProfile: e.target.checked })} />} label={t("Hide profile")} />
             </Stack>
             <Stack direction="row" spacing={1}>
               {isUpdating ? (
                 <>
-                  <Button variant="contained" color="success" onClick={updatePerson} fullWidth>Update Person</Button>
-                  <Button variant="outlined" onClick={resetForm}>Cancel</Button>
+                  <Button variant="contained" color="success" onClick={updatePerson} fullWidth>{t("Update Person")}</Button>
+                  <Button variant="outlined" onClick={resetForm}>{t("Cancel")}</Button>
                 </>
               ) : (
-                <Button variant="contained" onClick={createPerson} fullWidth>Create Person</Button>
+                <Button variant="contained" onClick={createPerson} fullWidth>{t("Create Person")}</Button>
               )}
             </Stack>
           </Stack>
