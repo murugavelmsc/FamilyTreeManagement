@@ -2,6 +2,7 @@ import { Alert, Button, Chip, CircularProgress, FormControlLabel, Stack, Switch,
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient, getApiErrorMessage } from '../services/apiClient';
 import type { RootState } from '../store/store';
 
@@ -22,6 +23,7 @@ type Notification = {
 };
 
 export default function NotificationsPage() {
+  const { t } = useLanguage();
   const userId = useSelector((state: RootState) => state.auth.userId);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [message, setMessage] = useState('');
@@ -88,7 +90,7 @@ export default function NotificationsPage() {
   };
 
   return (
-    <PageCard title="Notifications">
+    <PageCard title={t("Notifications")}>
       <Stack spacing={3}>
         <Stack spacing={1.5} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
           <Typography variant="h6">Notification preferences</Typography>
