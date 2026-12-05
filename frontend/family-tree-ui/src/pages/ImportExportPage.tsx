@@ -42,7 +42,7 @@ export default function ImportExportPage() {
         const response = await apiClient.get<FamilyOption[]>('/Families', { params: { pageNumber: 1, pageSize: 500 } });
         setFamilies(response.data);
       } catch {
-        setMessage('Unable to load families. Please refresh and try again.');
+        setMessage(t("Unable to load families. Please refresh and try again."));
       }
     };
     void loadFamilies();
@@ -50,7 +50,7 @@ export default function ImportExportPage() {
 
   const exportFamily = async () => {
     if (!family) {
-      setMessage('Select a family before exporting.');
+      setMessage(t("Select a family before exporting."));
       return;
     }
 
@@ -68,7 +68,7 @@ export default function ImportExportPage() {
       URL.revokeObjectURL(url);
       setMessage(`${exportFormat.toUpperCase()} export downloaded.`);
     } catch {
-      setMessage('Unable to export this family. Please verify your permissions.');
+      setMessage(t("Unable to export this family. Please verify your permissions."));
     } finally {
       setIsBusy(false);
     }
@@ -76,7 +76,7 @@ export default function ImportExportPage() {
 
   const importFamily = async () => {
     if (!family || !file) {
-      setMessage('Select a family and an import file.');
+      setMessage(t("Select a family and an import file."));
       return;
     }
 
@@ -105,7 +105,7 @@ export default function ImportExportPage() {
       link.click();
       URL.revokeObjectURL(url);
     } catch {
-      setMessage('Unable to download the Excel template.');
+      setMessage(t("Unable to download the Excel template."));
     }
   };
 
