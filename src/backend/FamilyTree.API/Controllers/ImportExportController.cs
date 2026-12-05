@@ -1,0 +1,445 @@
+using Asp.Versioning;
+using FamilyTree.API.Services;
+using FamilyTree.Application.Rules;
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using FamilyTree.Domain.Entities;
+using FamilyTree.Domain.Enums;
+using FamilyTree.Infrastructure.Data;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using ClosedXML.Excel;
+
+namespace FamilyTree.API.Controllers;
+
+[ApiController]
+[Route("api/v{version:apiVersion}/[controller]")]
+[ApiVersion("1.0")]
+[Authorize]
+[ServiceFilter(typeof(FamilyAccessFilter))]
+public class ImportExportController : ControllerBase
+{
+    private readonly FamilyTreeDbContext _dbContext;
+
+    public ImportExportController(FamilyTreeDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    [HttpGet("family/{familyId:guid}/export/{format}")]
+    public async Task<IActionResult> Export(Guid familyId, string format, CancellationToken cancellationToken)
+    {
+        var family = await _dbContext.Families.AsNoTracking().FirstOrDefaultAsync(item => item.Id == familyId, cancellationToken);
+        if (family == null)
+            return NotFound("Family was not found.");
+
+        var model = await BuildExportModel(familyId, cancellationToken);
+        var normalizedFormat = format.ToLowerInvariant();
+        return normalizedFormat switch
+        {
+            "json" => File(JsonSerializer.SerializeToUtf8Bytes(model, new JsonSerializerOptions { WriteIndented = true }), "application/json", $"{family.FamilyName}.json"),
+            "csv" => File(Encoding.UTF8.GetBytes(ToCsv(model)), "text/csv", $"{family.FamilyName}.csv"),
+            "gedcom" or "ged" => File(Encoding.UTF8.GetBytes(ToGedcom(model)), "application/x-gedcom", $"{family.FamilyName}.ged"),
+            "excel" or "xlsx" => File(ToExcel(model, family), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"{family.FamilyName}.xlsx"),
+            "svg" => File(Encoding.UTF8.GetBytes(ToSvg(model, family.FamilyName)), "image/svg+xml", $"{family.FamilyName}.svg"),
+            "pdf" => BadRequest("PDF export requires a configured binary document provider."),
+            _ => BadRequest("Supported export formats are JSON, CSV, GEDCOM, Excel, and SVG.")
+        };
+    }
+
+    [HttpGet("excel-template")]
+    public IActionResult ExcelTemplate() => File(CreateExcelTemplate(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "family-tree-template.xlsx");
+
+    [HttpPost("family/{familyId:guid}/import/{format}")]
+    [RequestSizeLimit(25_000_000)]
+    public async Task<IActionResult> Import(Guid familyId, string format, IFormFile file, CancellationToken cancellationToken)
+    {
+        if (file == null || file.Length == 0)
+            return BadRequest("An import file is required.");
+        if (!await _dbContext.Families.AnyAsync(item => item.Id == familyId, cancellationToken))
+            return NotFound("Family was not found.");
+
+        if (format.Equals("excel", StringComparison.OrdinalIgnoreCase) || format.Equals("xlsx", StringComparison.OrdinalIgnoreCase))
+            return await ImportExcel(familyId, file, cancellationToken);
+
+        using var stream = file.OpenReadStream();
+        using var reader = new StreamReader(stream);
+        var content = await reader.ReadToEndAsync(cancellationToken);
+        var normalizedFormat = format.ToLowerInvariant();
+        var imported = normalizedFormat switch
+        {
+            "json" => ParseJson(content),
+            "csv" => ParseCsv(content),
+            "gedcom" or "ged" => ParseGedcom(content),
+            _ => null
+        };
+
+        if (imported == null)
+            return BadRequest("Supported import formats are JSON, CSV, and GEDCOM.");
+
+        await using var importTransaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var idMap = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+        foreach (var sourcePerson in imported.People)
+        {
+            var person = new Person
+            {
+                Id = Guid.NewGuid(),
+                FamilyId = familyId,
+                FirstName = sourcePerson.FirstName,
+                MiddleName = sourcePerson.MiddleName,
+                LastName = sourcePerson.LastName,
+                Gender = sourcePerson.Gender,
+                DateOfBirth = sourcePerson.DateOfBirth,
+                DateOfDeath = sourcePerson.DateOfDeath,
+                IsAlive = !sourcePerson.DateOfDeath.HasValue
+            };
+            _dbContext.Persons.Add(person);
+            if (!string.IsNullOrWhiteSpace(sourcePerson.ExternalId))
+                idMap[sourcePerson.ExternalId] = person.Id;
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        foreach (var relationship in imported.Relationships)
+        {
+            if (!idMap.TryGetValue(relationship.From, out var fromId) || !idMap.TryGetValue(relationship.To, out var toId))
+                continue;
+            await AddNormalizedRelationship(familyId, fromId, toId, relationship.Type, cancellationToken);
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        await importTransaction.CommitAsync(cancellationToken);
+        return Ok(new { importedPeople = imported.People.Count, importedRelationships = imported.Relationships.Count });
+    }
+
+    private async Task<IActionResult> ImportExcel(Guid familyId, IFormFile file, CancellationToken cancellationToken)
+    {
+        using var stream = file.OpenReadStream();
+        using var workbook = new XLWorkbook(stream);
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var family = await _dbContext.Families.FirstAsync(item => item.Id == familyId, cancellationToken);
+        var familySheet = workbook.Worksheets.FirstOrDefault(sheet => sheet.Name.Equals("Family", StringComparison.OrdinalIgnoreCase));
+        if (familySheet != null)
+        {
+            family.FamilyName = Cell(familySheet, 2, 1) ?? family.FamilyName;
+            family.Description = Cell(familySheet, 2, 2) ?? family.Description;
+            family.FamilyCode = Cell(familySheet, 2, 3) ?? family.FamilyCode;
+            family.Origin = Cell(familySheet, 2, 4) ?? family.Origin;
+            family.Country = Cell(familySheet, 2, 5) ?? family.Country;
+            family.Region = Cell(familySheet, 2, 6) ?? family.Region;
+            if (bool.TryParse(Cell(familySheet, 2, 7), out var isPrivate)) family.IsPrivate = isPrivate;
+        }
+
+        var people = await _dbContext.Persons.Where(person => person.FamilyId == familyId).ToDictionaryAsync(person => person.Id.ToString(), cancellationToken);
+        var idMap = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+        var peopleSheet = workbook.Worksheets.FirstOrDefault(sheet => sheet.Name.Equals("Persons", StringComparison.OrdinalIgnoreCase));
+        var importedPeople = 0;
+        if (peopleSheet != null)
+        {
+            foreach (var row in peopleSheet.RowsUsed().Skip(1))
+            {
+                var externalId = row.Cell(1).GetString().Trim();
+                var person = externalId.Length > 0 && people.TryGetValue(externalId, out var existing) ? existing : new Person { Id = Guid.NewGuid(), FamilyId = familyId, CreatedDate = DateTime.UtcNow };
+                person.FirstName = row.Cell(2).GetString().Trim();
+                person.MiddleName = NullIfEmpty(row.Cell(3).GetString());
+                person.LastName = row.Cell(4).GetString().Trim();
+                person.Gender = Enum.TryParse(row.Cell(5).GetString(), true, out Gender gender) ? gender : Gender.Other;
+                person.DateOfBirth = ExcelDate(row.Cell(6));
+                person.DateOfDeath = ExcelDate(row.Cell(7));
+                person.IsAlive = !person.DateOfDeath.HasValue;
+                if (person.Id == Guid.Empty) person.Id = Guid.NewGuid();
+                if (_dbContext.Entry(person).State == EntityState.Detached) _dbContext.Persons.Add(person);
+                if (!string.IsNullOrWhiteSpace(externalId)) idMap[externalId] = person.Id;
+                importedPeople++;
+            }
+        }
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        var importedRelationships = 0;
+        var relationshipsSheet = workbook.Worksheets.FirstOrDefault(sheet => sheet.Name.Equals("Relationships", StringComparison.OrdinalIgnoreCase));
+        if (relationshipsSheet != null)
+        {
+            foreach (var row in relationshipsSheet.RowsUsed().Skip(1))
+            {
+                if (!idMap.TryGetValue(row.Cell(1).GetString().Trim(), out var fromId) || !idMap.TryGetValue(row.Cell(2).GetString().Trim(), out var toId) || fromId == toId) continue;
+                var type = Enum.TryParse(row.Cell(3).GetString(), true, out RelationshipType relationshipType)
+                    ? relationshipType
+                    : RelationshipType.Partner;
+                await AddNormalizedRelationship(familyId, fromId, toId, type, cancellationToken);
+                importedRelationships++;
+            }
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        await transaction.CommitAsync(cancellationToken);
+        return Ok(new { updatedFamily = familySheet != null, importedPeople, importedRelationships });
+    }
+
+    private async Task AddNormalizedRelationship(
+        Guid familyId,
+        Guid fromPersonId,
+        Guid toPersonId,
+        RelationshipType requestedType,
+        CancellationToken cancellationToken)
+    {
+        if (requestedType is RelationshipType.Husband or RelationshipType.Wife or
+            RelationshipType.Spouse or RelationshipType.Partner)
+        {
+            var marriageExists = await _dbContext.Marriages.AnyAsync(marriage =>
+                marriage.FamilyId == familyId &&
+                ((marriage.Person1Id == fromPersonId && marriage.Person2Id == toPersonId) ||
+                 (marriage.Person1Id == toPersonId && marriage.Person2Id == fromPersonId)),
+                cancellationToken);
+            if (!marriageExists)
+            {
+                _dbContext.Marriages.Add(new Marriage
+                {
+                    Id = Guid.NewGuid(),
+                    FamilyId = familyId,
+                    Person1Id = fromPersonId,
+                    Person2Id = toPersonId,
+                    CreatedDate = DateTime.UtcNow
+                });
+            }
+            return;
+        }
+
+        var normalized = RelationshipNormalizer.Normalize(fromPersonId, toPersonId, requestedType);
+        var exists = await _dbContext.Relationships.AnyAsync(item =>
+            item.PersonId == normalized.PersonId &&
+            item.RelatedPersonId == normalized.RelatedPersonId &&
+            item.Category == normalized.Category &&
+            item.Subtype == normalized.Subtype,
+            cancellationToken);
+        if (exists)
+            return;
+
+        _dbContext.Relationships.Add(new Relationship
+        {
+            Id = Guid.NewGuid(),
+            PersonId = normalized.PersonId,
+            RelatedPersonId = normalized.RelatedPersonId,
+            RelationshipType = normalized.RelationshipType,
+            Category = normalized.Category,
+            Subtype = normalized.Subtype,
+            CreatedDate = DateTime.UtcNow
+        });
+    }
+
+    private static byte[] ToExcel(ExportModel model, Family family)
+    {
+        using var workbook = new XLWorkbook();
+        var familySheet = workbook.Worksheets.Add("Family");
+        familySheet.Cell(1, 1).Value = "FamilyName"; familySheet.Cell(1, 2).Value = "Description"; familySheet.Cell(1, 3).Value = "FamilyCode"; familySheet.Cell(1, 4).Value = "Origin"; familySheet.Cell(1, 5).Value = "Country"; familySheet.Cell(1, 6).Value = "Region"; familySheet.Cell(1, 7).Value = "IsPrivate";
+        familySheet.Cell(2, 1).Value = family.FamilyName; familySheet.Cell(2, 2).Value = family.Description; familySheet.Cell(2, 3).Value = family.FamilyCode; familySheet.Cell(2, 4).Value = family.Origin; familySheet.Cell(2, 5).Value = family.Country; familySheet.Cell(2, 6).Value = family.Region; familySheet.Cell(2, 7).Value = family.IsPrivate;
+        AddExcelHeaders(familySheet);
+        var peopleSheet = workbook.Worksheets.Add("Persons");
+        var personHeaders = new[] { "ExternalId", "FirstName", "MiddleName", "LastName", "Gender", "DateOfBirth", "DateOfDeath" };
+        for (var index = 0; index < personHeaders.Length; index++) peopleSheet.Cell(1, index + 1).Value = personHeaders[index];
+        for (var row = 0; row < model.People.Count; row++) { var person = model.People[row]; peopleSheet.Cell(row + 2, 1).Value = person.ExternalId; peopleSheet.Cell(row + 2, 2).Value = person.FirstName; peopleSheet.Cell(row + 2, 3).Value = person.MiddleName; peopleSheet.Cell(row + 2, 4).Value = person.LastName; peopleSheet.Cell(row + 2, 5).Value = person.Gender.ToString(); if (person.DateOfBirth.HasValue) peopleSheet.Cell(row + 2, 6).Value = person.DateOfBirth.Value; if (person.DateOfDeath.HasValue) peopleSheet.Cell(row + 2, 7).Value = person.DateOfDeath.Value; }
+        AddExcelHeaders(peopleSheet);
+        var relationshipSheet = workbook.Worksheets.Add("Relationships");
+        foreach (var header in new[] { "FromExternalId", "ToExternalId", "RelationshipType" }.Select((value, index) => (value, index))) relationshipSheet.Cell(1, header.index + 1).Value = header.value;
+        for (var row = 0; row < model.Relationships.Count; row++) { relationshipSheet.Cell(row + 2, 1).Value = model.Relationships[row].From; relationshipSheet.Cell(row + 2, 2).Value = model.Relationships[row].To; relationshipSheet.Cell(row + 2, 3).Value = model.Relationships[row].Type.ToString(); }
+        AddExcelHeaders(relationshipSheet);
+        using var stream = new MemoryStream(); workbook.SaveAs(stream); return stream.ToArray();
+    }
+
+    private static byte[] CreateExcelTemplate() => ToExcel(new ExportModel { People = { new ExportPerson { ExternalId = "person-001", FirstName = "John", LastName = "Doe", Gender = Gender.Male } }, Relationships = { new ExportRelationship { From = "person-001", To = "person-002", Type = RelationshipType.Spouse } } }, new Family { FamilyName = "Your Family", Description = "Replace this sample data", FamilyCode = "YOUR-FAMILY", IsPrivate = true });
+    private static void AddExcelHeaders(IXLWorksheet sheet) { sheet.Row(1).Style.Font.Bold = true; sheet.Columns().AdjustToContents(); }
+    private static string? Cell(IXLWorksheet sheet, int row, int column) => NullIfEmpty(sheet.Cell(row, column).GetString());
+    private static string? NullIfEmpty(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    private static DateTime? ExcelDate(IXLCell cell) => cell.TryGetValue<DateTime>(out var date) ? date : DateTime.TryParse(cell.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out date) ? date : null;
+
+    private async Task<ExportModel> BuildExportModel(Guid familyId, CancellationToken cancellationToken)
+    {
+        var people = await _dbContext.Persons.AsNoTracking().Where(item => item.FamilyId == familyId).ToListAsync(cancellationToken);
+        var ids = people.Select(item => item.Id).ToHashSet();
+        var relationships = await _dbContext.Relationships.AsNoTracking()
+            .Where(item => ids.Contains(item.PersonId) && ids.Contains(item.RelatedPersonId))
+            .ToListAsync(cancellationToken);
+        var locations = await _dbContext.Locations.AsNoTracking().Where(item => ids.Contains(item.PersonId ?? Guid.Empty)).ToListAsync(cancellationToken);
+        var marriages = await _dbContext.Marriages.AsNoTracking().Where(item => item.FamilyId == familyId).ToListAsync(cancellationToken);
+        var events = await _dbContext.FamilyEvents.AsNoTracking().Where(item => item.FamilyId == familyId).ToListAsync(cancellationToken);
+
+        return new ExportModel
+        {
+            People = people.Select(person => new ExportPerson
+            {
+                ExternalId = person.Id.ToString(), FirstName = person.FirstName, MiddleName = person.MiddleName,
+                LastName = person.LastName, Gender = person.Gender, DateOfBirth = person.DateOfBirth, DateOfDeath = person.DateOfDeath
+            }).ToList(),
+            Relationships = relationships.Select(item => new ExportRelationship { From = item.PersonId.ToString(), To = item.RelatedPersonId.ToString(), Type = item.RelationshipType }).ToList(),
+            Locations = locations.Select(item => new ExportLocation { PersonId = item.PersonId?.ToString(), Name = item.LocationName, Country = item.Country, State = item.State, City = item.City, Village = item.Village, Latitude = item.Latitude, Longitude = item.Longitude }).ToList(),
+            Marriages = marriages.Select(item => new ExportMarriage { Person1Id = item.Person1Id.ToString(), Person2Id = item.Person2Id.ToString(), Date = item.MarriageDate, Place = item.MarriagePlace }).ToList(),
+            Events = events.Select(item => new ExportEvent { PersonId = item.PersonId?.ToString(), Type = item.EventType, Date = item.EventDate, Title = item.Title, Description = item.Description }).ToList()
+        };
+    }
+
+    private static string ToCsv(ExportModel model)
+    {
+        var builder = new StringBuilder("ExternalId,FirstName,MiddleName,LastName,Gender,DateOfBirth,DateOfDeath\n");
+        foreach (var person in model.People)
+            builder.AppendLine(string.Join(',', new[] { person.ExternalId, person.FirstName, person.MiddleName, person.LastName, person.Gender.ToString(), person.DateOfBirth?.ToString("yyyy-MM-dd"), person.DateOfDeath?.ToString("yyyy-MM-dd") }.Select(EscapeCsv)));
+        return builder.ToString();
+    }
+
+    private static string ToGedcom(ExportModel model)
+    {
+        var builder = new StringBuilder("0 HEAD\n1 SOUR FamilyTreeManagement\n1 CHAR UTF-8\n");
+        foreach (var person in model.People)
+        {
+            var id = person.ExternalId;
+            builder.AppendLine($"0 @{id}@ INDI");
+            builder.AppendLine($"1 NAME {person.FirstName} {person.MiddleName} /{person.LastName}/");
+            builder.AppendLine($"1 SEX {(person.Gender == Gender.Female ? "F" : person.Gender == Gender.Male ? "M" : "U")}");
+            if (person.DateOfBirth.HasValue) builder.AppendLine($"1 BIRT\n2 DATE {person.DateOfBirth:dd MMM yyyy}");
+            if (person.DateOfDeath.HasValue) builder.AppendLine($"1 DEAT\n2 DATE {person.DateOfDeath:dd MMM yyyy}");
+        }
+        var familyNumber = 0;
+        foreach (var marriage in model.Marriages)
+        {
+            familyNumber++;
+            builder.AppendLine($"0 @F{familyNumber}@ FAM");
+            builder.AppendLine($"1 HUSB @{marriage.Person1Id}@");
+            builder.AppendLine($"1 WIFE @{marriage.Person2Id}@");
+            if (marriage.Date.HasValue) builder.AppendLine($"1 MARR\n2 DATE {marriage.Date:dd MMM yyyy}");
+            if (!string.IsNullOrWhiteSpace(marriage.Place)) builder.AppendLine($"2 PLAC {marriage.Place}");
+
+            foreach (var child in model.Relationships.Where(item =>
+                         (item.Type is RelationshipType.Child or RelationshipType.BiologicalChild or RelationshipType.AdoptedChild) &&
+                         (item.To == marriage.Person1Id || item.To == marriage.Person2Id)))
+                builder.AppendLine($"1 CHIL @{child.From}@");
+        }
+        builder.AppendLine("0 TRLR");
+        return builder.ToString();
+    }
+
+    private static string ToSvg(ExportModel model, string familyName)
+    {
+        var width = Math.Max(800, model.People.Count * 180);
+        var builder = new StringBuilder($"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"220\"><title>{System.Net.WebUtility.HtmlEncode(familyName)} Family Tree</title>");
+        for (var index = 0; index < model.People.Count; index++)
+        {
+            var person = model.People[index];
+            var x = 20 + index * 180;
+            var name = System.Net.WebUtility.HtmlEncode($"{person.FirstName} {person.LastName}");
+            builder.Append($"<rect x=\"{x}\" y=\"80\" width=\"160\" height=\"60\" rx=\"6\" fill=\"#e8f3f0\" stroke=\"#176b62\"/><text x=\"{x + 80}\" y=\"115\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"13\">{name}</text>");
+        }
+        return builder.Append("</svg>").ToString();
+    }
+
+    private static string EscapeCsv(string? value) => $"\"{(value ?? string.Empty).Replace("\"", "\"\"")}\"";
+
+    private static ExportModel ParseJson(string content) => JsonSerializer.Deserialize<ExportModel>(content, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new ExportModel();
+
+    private static ExportModel ParseCsv(string content)
+    {
+        var model = new ExportModel();
+        foreach (var line in content.Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(1))
+        {
+            var columns = line.TrimEnd('\r').Split(',');
+            if (columns.Length < 4) continue;
+            model.People.Add(new ExportPerson { ExternalId = columns[0], FirstName = columns[1].Trim('"'), MiddleName = columns[2].Trim('"'), LastName = columns[3].Trim('"'), Gender = Enum.TryParse(columns.ElementAtOrDefault(4)?.Trim('"'), true, out Gender gender) ? gender : Gender.Other, DateOfBirth = ParseDate(columns.ElementAtOrDefault(5)), DateOfDeath = ParseDate(columns.ElementAtOrDefault(6)) });
+        }
+        return model;
+    }
+
+    private static ExportModel ParseGedcom(string content)
+    {
+        var model = new ExportModel();
+        ExportPerson? current = null;
+        string? currentEvent = null;
+        GedcomFamily? currentFamily = null;
+        var families = new List<GedcomFamily>();
+        foreach (var rawLine in content.Split('\n'))
+        {
+            var line = rawLine.TrimEnd('\r');
+            if (line.StartsWith("0 @") && line.EndsWith("@ INDI"))
+            {
+                current = new ExportPerson { ExternalId = line[3..line.IndexOf("@ INDI", StringComparison.Ordinal)] };
+                model.People.Add(current);
+                currentEvent = null;
+            }
+            else if (line.StartsWith("0 @") && line.EndsWith("@ FAM"))
+            {
+                current = null;
+                currentFamily = new GedcomFamily { ExternalId = line[3..line.IndexOf("@ FAM", StringComparison.Ordinal)] };
+                families.Add(currentFamily);
+            }
+            else if (currentFamily != null && line.StartsWith("1 HUSB @")) currentFamily.Husband = ReadReference(line);
+            else if (currentFamily != null && line.StartsWith("1 WIFE @")) currentFamily.Wife = ReadReference(line);
+            else if (currentFamily != null && line.StartsWith("1 CHIL @")) currentFamily.Children.Add(ReadReference(line));
+            else if (current != null && line.StartsWith("1 NAME "))
+            {
+                var name = line[7..].Replace("/", " ").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                current.FirstName = name.ElementAtOrDefault(0) ?? "Imported";
+                current.LastName = name.Length > 1 ? name[^1] : "Person";
+                current.MiddleName = name.Length > 2 ? string.Join(' ', name.Skip(1).SkipLast(1)) : null;
+            }
+            else if (current != null && line.StartsWith("1 SEX "))
+                current.Gender = line[6..] == "F" ? Gender.Female : line[6..] == "M" ? Gender.Male : Gender.Other;
+            else if (current != null && line.StartsWith("1 BIRT")) currentEvent = "birth";
+            else if (current != null && line.StartsWith("1 DEAT")) currentEvent = "death";
+            else if (current != null && line.StartsWith("2 DATE "))
+            {
+                var date = ParseGedcomDate(line[7..]);
+                if (currentEvent == "birth") current.DateOfBirth = date;
+                if (currentEvent == "death") current.DateOfDeath = date;
+            }
+        }
+        foreach (var family in families)
+        {
+            if (!string.IsNullOrWhiteSpace(family.Husband) && !string.IsNullOrWhiteSpace(family.Wife))
+            {
+                model.Relationships.Add(new ExportRelationship { From = family.Husband, To = family.Wife, Type = RelationshipType.Spouse });
+                model.Relationships.Add(new ExportRelationship { From = family.Wife, To = family.Husband, Type = RelationshipType.Spouse });
+            }
+            foreach (var child in family.Children)
+            {
+                if (!string.IsNullOrWhiteSpace(family.Husband))
+                    model.Relationships.Add(new ExportRelationship { From = child, To = family.Husband, Type = RelationshipType.Child });
+                if (!string.IsNullOrWhiteSpace(family.Wife))
+                    model.Relationships.Add(new ExportRelationship { From = child, To = family.Wife, Type = RelationshipType.Child });
+            }
+        }
+        return model;
+    }
+
+    private static string ReadReference(string line) => line[8..].TrimEnd('@');
+
+    private static DateTime? ParseDate(string? value) => DateTime.TryParse(value?.Trim('"'), CultureInfo.InvariantCulture, DateTimeStyles.None, out var result) ? result : null;
+    private static DateTime? ParseGedcomDate(string value) => DateTime.TryParseExact(value, new[] { "d MMM yyyy", "dd MMM yyyy" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out var result) ? result : null;
+
+    private sealed class ExportModel
+    {
+        public List<ExportPerson> People { get; set; } = new();
+        public List<ExportRelationship> Relationships { get; set; } = new();
+        public List<ExportLocation> Locations { get; set; } = new();
+        public List<ExportMarriage> Marriages { get; set; } = new();
+        public List<ExportEvent> Events { get; set; } = new();
+    }
+
+    private sealed class ExportPerson
+    {
+        public string ExternalId { get; set; } = string.Empty;
+        public string FirstName { get; set; } = string.Empty;
+        public string? MiddleName { get; set; }
+        public string LastName { get; set; } = string.Empty;
+        public Gender Gender { get; set; }
+        public DateTime? DateOfBirth { get; set; }
+        public DateTime? DateOfDeath { get; set; }
+    }
+
+    private sealed class ExportRelationship { public string From { get; set; } = string.Empty; public string To { get; set; } = string.Empty; public RelationshipType Type { get; set; } }
+    private sealed class ExportLocation { public string? PersonId { get; set; } public string Name { get; set; } = string.Empty; public string? Country { get; set; } public string? State { get; set; } public string? City { get; set; } public string? Village { get; set; } public double? Latitude { get; set; } public double? Longitude { get; set; } }
+    private sealed class ExportMarriage { public string Person1Id { get; set; } = string.Empty; public string Person2Id { get; set; } = string.Empty; public DateTime? Date { get; set; } public string? Place { get; set; } }
+    private sealed class ExportEvent { public string? PersonId { get; set; } public EventType Type { get; set; } public DateTime Date { get; set; } public string Title { get; set; } = string.Empty; public string? Description { get; set; } }
+    private sealed class GedcomFamily
+    {
+        public string ExternalId { get; set; } = string.Empty;
+        public string? Husband { get; set; }
+        public string? Wife { get; set; }
+        public List<string> Children { get; set; } = new();
+    }
+}

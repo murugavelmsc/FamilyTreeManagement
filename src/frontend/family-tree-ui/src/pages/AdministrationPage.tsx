@@ -1,0 +1,130 @@
+import { Box, Button, Chip, MenuItem, Stack, Switch, Tab, Tabs, TextField, Typography } from '@mui/material';
+import { useEffect, useState } from 'react';
+import PageCard from '../components/PageCard';
+import { apiClient, getApiErrorMessage } from '../services/apiClient';
+
+type User = { id: string; email: string; firstName: string; lastName: string; isActive: boolean; roles: string[] };
+type Role = { id: string; name: string; description?: string };
+type RelationshipType = { relationshipTypeId: number; name: string; description?: string; isDirectional: boolean };
+
+export default function AdministrationPage() {
+  const [tab, setTab] = useState(0);
+  const [users, setUsers] = useState<User[]>([]);
+  const [roles, setRoles] = useState<Role[]>([]);
+  const [relationshipTypes, setRelationshipTypes] = useState<RelationshipType[]>([]);
+  const [eventTypes, setEventTypes] = useState<Array<{ id: number; name: string }>>([]);
+  const [permissions, setPermissions] = useState<string[]>([]);
+  const [newRelationshipType, setNewRelationshipType] = useState('');
+  const [message, setMessage] = useState('');
+  const [compactMode, setCompactMode] = useState(localStorage.getItem('family-tree-compact') === 'true');
+
+  const load = async () => {
+    try {
+      const [usersResponse, rolesResponse, relationshipsResponse, eventsResponse, permissionsResponse] = await Promise.all([
+        apiClient.get<User[]>('/Administration/users'),
+        apiClient.get<Role[]>('/Administration/roles'),
+        apiClient.get<RelationshipType[]>('/Administration/relationship-types'),
+        apiClient.get<Array<{ id: number; name: string }>>('/Administration/event-types'),
+        apiClient.get<string[]>('/Administration/permissions')
+      ]);
+      setUsers(usersResponse.data);
+      setRoles(rolesResponse.data);
+      setRelationshipTypes(relationshipsResponse.data);
+      setEventTypes(eventsResponse.data);
+      setPermissions(permissionsResponse.data);
+      setMessage('');
+    } catch (error) {
+      setMessage(getApiErrorMessage(error));
+    }
+  };
+
+  useEffect(() => { void load(); }, []);
+
+  const setActive = async (user: User) => {
+    await apiClient.patch(`/Administration/users/${user.id}/active`, !user.isActive);
+    await load();
+  };
+
+  const addRole = async (userId: string, roleId: string) => {
+    await apiClient.post(`/Administration/users/${userId}/roles/${roleId}`);
+    await load();
+  };
+
+  const removeRole = async (userId: string, roleId: string) => {
+    await apiClient.delete(`/Administration/users/${userId}/roles/${roleId}`);
+    await load();
+  };
+
+  const createRelationshipType = async () => {
+    if (!newRelationshipType.trim()) return;
+    await apiClient.post('/Administration/relationship-types', { name: newRelationshipType, isDirectional: true });
+    setNewRelationshipType('');
+    await load();
+  };
+
+  return (
+    <PageCard title="Administration">
+      <Tabs value={tab} onChange={(_, value) => setTab(value)} variant="scrollable" scrollButtons="auto" sx={{ mb: 3 }}>
+        <Tab label="Users" />
+        <Tab label="Roles" />
+        <Tab label="Permissions" />
+        <Tab label="Relationship Types" />
+        <Tab label="Event Types" />
+        <Tab label="Settings" />
+      </Tabs>
+      {message && <Typography color="error" sx={{ mb: 2 }}>{message}</Typography>}
+
+      {tab === 0 && (
+        <Stack spacing={2}>
+          {users.map((user) => (
+            <Stack key={user.id} direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
+              <Box sx={{ flex: 1 }}>
+                <Typography>{user.firstName} {user.lastName}</Typography>
+                <Typography variant="body2" color="text.secondary">{user.email}</Typography>
+                <Stack direction="row" spacing={0.5} flexWrap="wrap" sx={{ mt: 1 }}>
+                  {user.roles.map((role) => <Chip key={role} size="small" label={role} onDelete={() => {
+                    const roleData = roles.find((item) => item.name === role);
+                    if (roleData) void removeRole(user.id, roleData.id);
+                  }} />)}
+                </Stack>
+              </Box>
+              <TextField select size="small" label="Assign role" value="" sx={{ minWidth: 180 }} onChange={(event) => void addRole(user.id, event.target.value)}>
+                {roles.map((role) => <MenuItem key={role.id} value={role.id}>{role.name}</MenuItem>)}
+              </TextField>
+              <Stack direction="row" alignItems="center" spacing={1}>
+                <Typography variant="body2">Active</Typography>
+                <Switch checked={user.isActive} onChange={() => void setActive(user)} />
+              </Stack>
+            </Stack>
+          ))}
+        </Stack>
+      )}
+
+      {tab === 1 && <Stack spacing={1}>{roles.map((role) => <Chip key={role.id} label={`${role.name}${role.description ? ` - ${role.description}` : ''}`} sx={{ justifyContent: 'flex-start', p: 1.5 }} />)}</Stack>}
+      {tab === 2 && <Stack direction="row" spacing={1} flexWrap="wrap">{permissions.map((permission) => <Chip key={permission} label={permission} sx={{ m: 0.5 }} />)}</Stack>}
+      {tab === 3 && (
+        <Stack spacing={2}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+            <TextField label="Relationship type" value={newRelationshipType} onChange={(event) => setNewRelationshipType(event.target.value)} fullWidth />
+            <Button variant="contained" onClick={() => void createRelationshipType()}>Add</Button>
+          </Stack>
+          {relationshipTypes.map((type) => <Chip key={type.relationshipTypeId} label={`${type.name}${type.isDirectional ? ' (directional)' : ''}`} sx={{ mr: 1, mb: 1 }} />)}
+        </Stack>
+      )}
+      {tab === 4 && <Stack direction="row" spacing={1} flexWrap="wrap">{eventTypes.map((type) => <Chip key={type.id} label={type.name} sx={{ m: 0.5 }} />)}</Stack>}
+      {tab === 5 && (
+        <Stack spacing={2}>
+          <Stack direction="row" alignItems="center" spacing={2}>
+            <Typography sx={{ flex: 1 }}>Compact navigation mode</Typography>
+            <Switch checked={compactMode} onChange={(event) => {
+              setCompactMode(event.target.checked);
+              localStorage.setItem('family-tree-compact', String(event.target.checked));
+              window.dispatchEvent(new Event('family-tree-settings-changed'));
+            }} />
+          </Stack>
+          <Typography variant="body2" color="text.secondary">Settings are stored locally in this browser.</Typography>
+        </Stack>
+      )}
+    </PageCard>
+  );
+}

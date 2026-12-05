@@ -1,0 +1,66 @@
+:root {
+  --bg-gradient: radial-gradient(circle at 20% 20%, rgba(240, 93, 35, 0.2), transparent 40%),
+    radial-gradient(circle at 75% 10%, rgba(4, 93, 86, 0.22), transparent 45%),
+    linear-gradient(160deg, #f7f4ea 0%, #e9f0ec 100%);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg-gradient);
+  background-attachment: fixed;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button,
+a,
+input {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 600px) {
+  .MuiContainer-root {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
+.page-enter {
+  animation: rise 480ms ease forwards;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.dashboard-hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 90% -10%, rgba(240, 93, 35, 0.24), transparent 40%),
+    radial-gradient(circle at 10% 130%, rgba(4, 93, 86, 0.2), transparent 44%),
+    linear-gradient(135deg, rgba(255, 249, 238, 0.95), rgba(235, 249, 244, 0.95));
+}
+
+.stagger-a,
+.stagger-b,
+.stagger-c,
+.stagger-d {
+  opacity: 0;
+  animation: rise 520ms ease forwards;
+}
+
+.stagger-a { animation-delay: 80ms; }
+.stagger-b { animation-delay: 150ms; }
+.stagger-c { animation-delay: 220ms; }
+.stagger-d { animation-delay: 290ms; }
+
+@media print {
+  body { background: white; }
+  .MuiAppBar-root,
+  .print-action { display: none !important; }
+}

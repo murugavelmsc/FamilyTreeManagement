@@ -1,0 +1,1 @@
+global using Relationship = FamilyTree.Domain.Entities.PersonRelationship;

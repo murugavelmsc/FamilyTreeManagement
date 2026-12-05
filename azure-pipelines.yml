@@ -1,0 +1,45 @@
+trigger:
+- main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  buildConfiguration: Release
+
+stages:
+- stage: Build_Test
+  jobs:
+  - job: Backend
+    steps:
+    - task: UseDotNet@2
+      inputs:
+        packageType: sdk
+        version: 10.0.x
+    - script: dotnet restore FamilyTree.sln
+      displayName: Restore
+    - script: dotnet build FamilyTree.sln --configuration $(buildConfiguration) --no-restore
+      displayName: Build
+    - script: dotnet test src/backend/FamilyTree.Tests/FamilyTree.Tests.csproj --configuration $(buildConfiguration) --collect:"XPlat Code Coverage"
+      displayName: Test
+
+  - job: Frontend
+    steps:
+    - task: NodeTool@0
+      inputs:
+        versionSpec: '20.x'
+    - script: |
+        cd src/frontend/family-tree-ui
+        npm install
+        npm run build
+      displayName: Build UI
+
+- stage: Docker
+  dependsOn: Build_Test
+  jobs:
+  - job: Compose
+    steps:
+    - script: |
+        cd docker
+        docker compose build
+      displayName: Build Docker Images

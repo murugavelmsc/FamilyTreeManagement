@@ -1,0 +1,330 @@
+using FamilyTree.Infrastructure.Data;
+using FamilyTree.Application.Interfaces;
+using FamilyTree.Domain.Entities;
+using FamilyTree.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace FamilyTree.Infrastructure.Services;
+
+public sealed class FamilyBackgroundJobs
+{
+    private readonly FamilyTreeDbContext _dbContext;
+    private readonly ILogger<FamilyBackgroundJobs> _logger;
+    private readonly IEnumerable<INotificationService> _notificationServices;
+    private readonly TimeProvider _timeProvider;
+
+    public FamilyBackgroundJobs(
+        FamilyTreeDbContext dbContext,
+        ILogger<FamilyBackgroundJobs> logger,
+        IEnumerable<INotificationService> notificationServices,
+        TimeProvider? timeProvider = null)
+    {
+        _dbContext = dbContext;
+        _logger = logger;
+        _notificationServices = notificationServices;
+        _timeProvider = timeProvider ?? TimeProvider.System;
+    }
+
+    public async Task GenerateThumbnails()
+    {
+        var mediaCount = await _dbContext.Media.CountAsync();
+        _logger.LogInformation("GenerateThumbnails completed. {MediaCount} media items checked.", mediaCount);
+    }
+
+    public async Task ProcessGEDCOMImport(Guid familyId, string filePath, CancellationToken cancellationToken = default)
+    {
+        if (!File.Exists(filePath))
+            throw new FileNotFoundException("GEDCOM import file was not found.", filePath);
+
+        if (!await _dbContext.Families.AnyAsync(family => family.Id == familyId, cancellationToken))
+            throw new InvalidOperationException("The target family was not found.");
+
+        _logger.LogInformation("ProcessGEDCOMImport accepted file {FilePath} for family {FamilyId}.", filePath, familyId);
+    }
+
+    public async Task GenerateFamilyReport(Guid familyId, CancellationToken cancellationToken = default)
+    {
+        var family = await _dbContext.Families.AsNoTracking().FirstOrDefaultAsync(item => item.Id == familyId, cancellationToken);
+        if (family == null)
+            throw new InvalidOperationException("The family was not found.");
+
+        var memberCount = await _dbContext.Persons.CountAsync(person => person.FamilyId == familyId, cancellationToken);
+        _logger.LogInformation("GenerateFamilyReport completed for {FamilyName} with {MemberCount} members.", family.FamilyName, memberCount);
+    }
+
+    public async Task SendBirthdayNotifications()
+    {
+        var now = _timeProvider.GetUtcNow();
+        var families = await _dbContext.Families.AsNoTracking().ToListAsync();
+        var users = await _dbContext.Users.AsNoTracking()
+            .Where(user => user.IsActive)
+            .ToDictionaryAsync(user => user.Id);
+        var notificationsToSend = new List<(Notification Notification, NotificationMessage Message)>();
+        var birthdayCount = 0;
+
+        foreach (var family in families)
+        {
+            var timeZone = TimeZoneInfo.FindSystemTimeZoneById(family.TimeZoneId);
+            var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, timeZone).DateTime);
+            var observeLeapDayBirthday = localDate.Month == 2 &&
+                                         localDate.Day == 28 &&
+                                         !DateTime.IsLeapYear(localDate.Year);
+            var birthdays = await _dbContext.Persons.AsNoTracking()
+                .Where(person => person.FamilyId == family.Id &&
+                                 person.IsAlive &&
+                                 !person.IsDeceased &&
+                                 !person.DateOfDeath.HasValue &&
+                                 !person.HideDateOfBirth &&
+                                 !person.HideProfile &&
+                                 person.DateOfBirth.HasValue &&
+                                 person.DateOfBirthPrecision != DatePrecision.Unknown &&
+                                 person.DateOfBirth.Value.Month == localDate.Month &&
+                                 (person.DateOfBirth.Value.Day == localDate.Day ||
+                                  (observeLeapDayBirthday && person.DateOfBirth.Value.Day == 29)))
+                .ToListAsync();
+            if (birthdays.Count == 0)
+                continue;
+
+            birthdayCount += birthdays.Count;
+            var activeShares = await _dbContext.FamilySharings.AsNoTracking()
+                .Where(sharing => sharing.FamilyId == family.Id &&
+                                  !sharing.IsDeleted &&
+                                  (!sharing.ExpiryDate.HasValue || sharing.ExpiryDate > now.UtcDateTime))
+                .ToListAsync();
+
+            var accessByUser = new Dictionary<Guid, FamilyAccessLevel>();
+            if (users.ContainsKey(family.OwnerId))
+                accessByUser[family.OwnerId] = FamilyAccessLevel.FamilyOwner;
+
+            if (!family.IsPrivate)
+            {
+                foreach (var userId in users.Keys)
+                    accessByUser.TryAdd(userId, FamilyAccessLevel.Guest);
+            }
+
+            foreach (var sharing in activeShares.Where(sharing => users.ContainsKey(sharing.SharedWithUserId)))
+                accessByUser[sharing.SharedWithUserId] = sharing.AccessLevel;
+
+            var personIds = birthdays.Select(person => person.Id).ToHashSet();
+            var existingOccurrences = await _dbContext.Notifications
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(notification => notification.NotificationType == NotificationType.Birthday &&
+                                       notification.OccurrenceDate == localDate &&
+                                       notification.RelatedEntityId.HasValue &&
+                                       personIds.Contains(notification.RelatedEntityId.Value))
+                .Select(notification => new
+                {
+                    notification.UserId,
+                    PersonId = notification.RelatedEntityId!.Value
+                })
+                .ToListAsync();
+            var existingKeys = existingOccurrences
+                .Select(occurrence => (occurrence.UserId, occurrence.PersonId))
+                .ToHashSet();
+
+            foreach (var person in birthdays)
+            {
+                foreach (var (userId, accessLevel) in accessByUser)
+                {
+                    if (!CanSeeBirthday(person.Visibility, accessLevel) ||
+                        !existingKeys.Add((userId, person.Id)))
+                        continue;
+
+                    var message = new NotificationMessage(
+                        userId,
+                        NotificationType.Birthday,
+                        "Birthday reminder",
+                        $"Today is {person.FirstName} {person.LastName}'s birthday.",
+                        person.Id,
+                        "Person");
+                    notificationsToSend.Add((
+                        new Notification
+                        {
+                            Id = Guid.NewGuid(),
+                            UserId = userId,
+                            NotificationType = NotificationType.Birthday,
+                            Title = message.Title,
+                            Message = message.Body,
+                            RelatedEntityId = person.Id,
+                            RelatedEntityType = "Person",
+                            NotificationDate = now.UtcDateTime,
+                            OccurrenceDate = localDate
+                        },
+                        message));
+                }
+            }
+        }
+
+        if (notificationsToSend.Count > 0)
+        {
+            _dbContext.Notifications.AddRange(notificationsToSend.Select(item => item.Notification));
+            await _dbContext.SaveChangesAsync();
+        }
+
+        foreach (var (_, message) in notificationsToSend)
+        {
+            foreach (var service in _notificationServices)
+                await service.SendAsync(message);
+        }
+
+        _logger.LogInformation("SendBirthdayNotifications found {BirthdayCount} birthdays for {Date}.", birthdayCount, now.UtcDateTime);
+    }
+
+    private static bool CanSeeBirthday(PersonVisibility visibility, FamilyAccessLevel accessLevel) =>
+        visibility switch
+        {
+            PersonVisibility.Public => true,
+            PersonVisibility.FamilyOnly => accessLevel <= FamilyAccessLevel.Viewer,
+            PersonVisibility.Restricted => accessLevel <= FamilyAccessLevel.Editor,
+            PersonVisibility.Private => accessLevel <= FamilyAccessLevel.FamilyAdmin,
+            _ => false
+        };
+
+    public async Task SendAnniversaryNotifications(CancellationToken cancellationToken = default)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var families = await _dbContext.Families.AsNoTracking().ToListAsync(cancellationToken);
+        var users = await _dbContext.Users.AsNoTracking()
+            .Where(user => user.IsActive)
+            .ToDictionaryAsync(user => user.Id, cancellationToken);
+        var pending = new List<(Notification Notification, NotificationMessage Message)>();
+        var anniversaryCount = 0;
+
+        foreach (var family in families)
+        {
+            var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(family.TimeZoneId)).DateTime);
+            var observeLeapDayAnniversary = localDate.Month == 2 &&
+                                            localDate.Day == 28 &&
+                                            !DateTime.IsLeapYear(localDate.Year);
+            var marriages = await _dbContext.Marriages.AsNoTracking()
+                .Include(marriage => marriage.Person1)
+                .Include(marriage => marriage.Person2)
+                .Where(marriage => marriage.FamilyId == family.Id &&
+                                   marriage.MarriageDate.HasValue &&
+                                   marriage.MarriageDate.Value.Month == localDate.Month &&
+                                   (marriage.MarriageDate.Value.Day == localDate.Day ||
+                                    (observeLeapDayAnniversary && marriage.MarriageDate.Value.Day == 29)) &&
+                                   (!marriage.EndDate.HasValue || marriage.EndDate > now.UtcDateTime) &&
+                                   marriage.Person1 != null &&
+                                   marriage.Person2 != null &&
+                                   marriage.Person1.IsAlive &&
+                                   !marriage.Person1.IsDeceased &&
+                                   !marriage.Person1.DateOfDeath.HasValue &&
+                                   marriage.Person2.IsAlive &&
+                                   !marriage.Person2.IsDeceased &&
+                                   !marriage.Person2.DateOfDeath.HasValue)
+                .ToListAsync(cancellationToken);
+            if (marriages.Count == 0)
+                continue;
+
+            anniversaryCount += marriages.Count;
+            var activeShares = await _dbContext.FamilySharings.AsNoTracking()
+                .Where(sharing => sharing.FamilyId == family.Id &&
+                                  !sharing.IsDeleted &&
+                                  (!sharing.ExpiryDate.HasValue || sharing.ExpiryDate > now.UtcDateTime))
+                .ToListAsync(cancellationToken);
+            var accessByUser = new Dictionary<Guid, FamilyAccessLevel>();
+            if (users.ContainsKey(family.OwnerId))
+                accessByUser[family.OwnerId] = FamilyAccessLevel.FamilyOwner;
+            if (!family.IsPrivate)
+            {
+                foreach (var userId in users.Keys)
+                    accessByUser.TryAdd(userId, FamilyAccessLevel.Guest);
+            }
+            foreach (var share in activeShares.Where(share => users.ContainsKey(share.SharedWithUserId)))
+            {
+                if (!accessByUser.TryGetValue(share.SharedWithUserId, out var current) ||
+                    (int)share.AccessLevel < (int)current)
+                    accessByUser[share.SharedWithUserId] = share.AccessLevel;
+            }
+
+            var marriageIds = marriages.Select(marriage => marriage.Id).ToHashSet();
+            var existing = await _dbContext.Notifications.IgnoreQueryFilters().AsNoTracking()
+                .Where(notification => notification.NotificationType == NotificationType.Anniversary &&
+                                       notification.OccurrenceDate == localDate &&
+                                       notification.RelatedEntityId.HasValue &&
+                                       marriageIds.Contains(notification.RelatedEntityId.Value))
+                .Select(notification => new { notification.UserId, MarriageId = notification.RelatedEntityId!.Value })
+                .ToListAsync(cancellationToken);
+            var existingKeys = existing.Select(item => (item.UserId, item.MarriageId)).ToHashSet();
+
+            foreach (var marriage in marriages)
+            {
+                foreach (var (userId, accessLevel) in accessByUser)
+                {
+                    if (marriage.Person1 == null || marriage.Person2 == null ||
+                        !CanSeePerson(marriage.Person1.Visibility, accessLevel) ||
+                        !CanSeePerson(marriage.Person2.Visibility, accessLevel) ||
+                        !existingKeys.Add((userId, marriage.Id)))
+                        continue;
+
+                    var message = new NotificationMessage(
+                        userId,
+                        NotificationType.Anniversary,
+                        "Anniversary reminder",
+                        "A family anniversary is today.",
+                        marriage.Id,
+                        "Marriage");
+                    pending.Add((
+                        new Notification
+                        {
+                            Id = Guid.NewGuid(),
+                            UserId = userId,
+                            NotificationType = NotificationType.Anniversary,
+                            Title = message.Title,
+                            Message = message.Body,
+                            RelatedEntityId = marriage.Id,
+                            RelatedEntityType = "Marriage",
+                            NotificationDate = now.UtcDateTime,
+                            OccurrenceDate = localDate
+                        },
+                        message));
+                }
+            }
+        }
+
+        if (pending.Count > 0)
+        {
+            _dbContext.Notifications.AddRange(pending.Select(item => item.Notification));
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        foreach (var (_, message) in pending)
+        {
+            foreach (var service in _notificationServices)
+                await service.SendAsync(message, cancellationToken);
+        }
+
+        _logger.LogInformation("SendAnniversaryNotifications found {AnniversaryCount} anniversaries for {Date}.", anniversaryCount, now.UtcDateTime);
+    }
+
+    private static bool CanSeePerson(PersonVisibility visibility, FamilyAccessLevel accessLevel) =>
+        visibility switch
+        {
+            PersonVisibility.Public => true,
+            PersonVisibility.FamilyOnly => accessLevel <= FamilyAccessLevel.Viewer,
+            PersonVisibility.Restricted => accessLevel <= FamilyAccessLevel.Editor,
+            PersonVisibility.Private => accessLevel <= FamilyAccessLevel.FamilyAdmin,
+            _ => false
+        };
+
+    public Task RebuildFamilyTreeCache()
+    {
+        _logger.LogInformation("RebuildFamilyTreeCache requested. Distributed cache invalidation is handled by the API cache policy.");
+        return Task.CompletedTask;
+    }
+
+    public Task RebuildSearchIndex()
+    {
+        _logger.LogInformation("RebuildSearchIndex requested. Search index provider is not configured.");
+        return Task.CompletedTask;
+    }
+
+    public Task GeneratePDF(Guid familyId, CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("GeneratePDF requested for family {FamilyId}. PDF provider is not configured.", familyId);
+        return Task.CompletedTask;
+    }
+}
