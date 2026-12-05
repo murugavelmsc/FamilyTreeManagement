@@ -90,7 +90,28 @@ public class GlobalFamilySearchQueryHandler : IRequestHandler<GlobalFamilySearch
                     EF.Functions.Like(person.Education ?? string.Empty, pattern) ||
                     (person.Family != null && EF.Functions.Like(person.Family.FamilyName, pattern)) ||
                     (!person.HideEmail && EF.Functions.Like(person.Email ?? string.Empty, pattern)) ||
-                    relatedTextMatches);
+                    person.Locations.Any(location =>
+                        EF.Functions.Like(location.LocationName, pattern) ||
+                        EF.Functions.Like(location.City ?? string.Empty, pattern) ||
+                        EF.Functions.Like(location.State ?? string.Empty, pattern) ||
+                        EF.Functions.Like(location.Country ?? string.Empty, pattern) ||
+                        EF.Functions.Like(location.Village ?? string.Empty, pattern)) ||
+                    person.Documents.Any(document =>
+                        EF.Functions.Like(document.DocumentName, pattern) ||
+                        EF.Functions.Like(document.DocumentType, pattern) ||
+                        EF.Functions.Like(document.Description ?? string.Empty, pattern)) ||
+                    person.RelationshipsAsSource.Any(relationship => relationship.RelatedPerson != null &&
+                        (EF.Functions.Like(relationship.RelatedPerson.FirstName, pattern) ||
+                         EF.Functions.Like(relationship.RelatedPerson.LastName, pattern))) ||
+                    person.RelationshipsAsTarget.Any(relationship => relationship.Person != null &&
+                        (EF.Functions.Like(relationship.Person.FirstName, pattern) ||
+                         EF.Functions.Like(relationship.Person.LastName, pattern))) ||
+                    events.Any(eventItem => eventItem.PersonId == person.Id &&
+                        (EF.Functions.Like(eventItem.Title, pattern) ||
+                         EF.Functions.Like(eventItem.Description ?? string.Empty, pattern))) ||
+                    events.Any(eventItem => eventItem.FamilyId == person.FamilyId &&
+                        (EF.Functions.Like(eventItem.Title, pattern) ||
+                         EF.Functions.Like(eventItem.Description ?? string.Empty, pattern))));
             }
         }
 
