@@ -184,7 +184,7 @@ public class FamilyTreeDbContext : DbContext
             entity.HasOne(e => e.Person)
                 .WithMany()
                 .HasForeignKey(e => e.PersonId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.NoAction);
 
             entity.HasOne(e => e.Family)
                 .WithMany()
@@ -295,7 +295,7 @@ public class FamilyTreeDbContext : DbContext
             entity.HasOne(e => e.LocationEntity)
                 .WithMany()
                 .HasForeignKey(e => e.LocationId)
-                .OnDelete(DeleteBehavior.SetNull);
+                .OnDelete(DeleteBehavior.NoAction);
 
             entity.HasIndex(e => new { e.FamilyId, e.EventDate });
             entity.HasIndex(e => new { e.PersonId, e.EventType });
@@ -419,7 +419,7 @@ public class FamilyTreeDbContext : DbContext
             entity.HasOne(e => e.Person)
                 .WithMany(p => p.Locations)
                 .HasForeignKey(e => e.PersonId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.NoAction);
 
             entity.HasIndex(e => e.PersonId);
         });
