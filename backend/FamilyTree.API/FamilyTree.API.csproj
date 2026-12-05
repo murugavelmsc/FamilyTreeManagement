@@ -32,16 +32,16 @@
     <PackageReference Include="Serilog.AspNetCore" Version="8.0.0" />
     <PackageReference Include="Serilog.Sinks.Console" Version="5.0.0" />
     <PackageReference Include="Serilog.Sinks.File" Version="5.0.0" />
-    <PackageReference Include="SixLabors.ImageSharp" Version="4.1.4" />
+    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.1" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\FamilyTree.Infrastructure\FamilyTree.Infrastructure.csproj" />
-    <ProjectReference Include="..\FamilyTree.Persistence\FamilyTree.Persistence.csproj" />
-    <ProjectReference Include="..\FamilyTree.Identity\FamilyTree.Identity.csproj" />
-    <ProjectReference Include="..\FamilyTree.Application\FamilyTree.Application.csproj" />
-    <ProjectReference Include="..\FamilyTree.Domain\FamilyTree.Domain.csproj" />
+    <ProjectReference Include="..\\FamilyTree.Infrastructure\\FamilyTree.Infrastructure.csproj" />
+    <ProjectReference Include="..\\FamilyTree.Persistence\\FamilyTree.Persistence.csproj" />
+    <ProjectReference Include="..\\FamilyTree.Identity\\FamilyTree.Identity.csproj" />
+    <ProjectReference Include="..\\FamilyTree.Application\\FamilyTree.Application.csproj" />
+    <ProjectReference Include="..\\FamilyTree.Domain\\FamilyTree.Domain.csproj" />
   </ItemGroup>
 
 </Project>
