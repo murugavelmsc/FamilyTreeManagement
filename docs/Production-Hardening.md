@@ -30,7 +30,26 @@ Introduce `PersonAncestor(AncestorId, DescendantId, Depth)` only after productio
 
 ## Hangfire
 - Dashboard at `/hangfire` (see Secrets and Configuration for who can open it).
-- Recurring jobs: thumbnails (hourly), birthday notifications (hourly), anniversary notifications (hourly), family-tree cache placeholder (hourly).
+- Recurring jobs: thumbnails (hourly), birthday notifications (hourly), anniversary notifications (hourly), family-tree cache placeholder (hourly), deleted-document retention (daily; disabled unless configured), and SQL Server full-text index population (daily).
+
+
+## Account Security and Messaging
+- New registrations are unverified when SMTP is registered; sign-in is denied until the one-time verification token is redeemed. Verification tokens expire after 24 hours and are stored only as SHA-256 hashes.
+- Password reset tokens expire after 30 minutes, are single-use, and are stored only as hashes. Password reset/change rotates the security stamp and revokes active refresh tokens.
+- Five consecutive invalid password attempts trigger a 15-minute lockout. Rate limiting is also applied to login and password-recovery endpoints.
+- Configure `Email:Smtp:Host`, `Email:Smtp:Port`, `Email:Smtp:From`, `Email:Smtp:Username`, `Email:Smtp:Password`, and `Email:Smtp:EnableSsl` through deployment secrets. Without SMTP, registration remains pending verification; use the resend-verification endpoint after SMTP is available.
+- Notification preferences are exposed at `/api/v1.0/user-preferences/notifications`. Birthday and anniversary jobs honor the per-user reminder switches. Email delivery uses SMTP and the email preference. SignalR delivery honors the push preference; an external mobile/web push provider is not configured by this repository.
+
+## File Scanning and Retention
+- Document and media uploads are scanned before storage using ClamAV's TCP INSTREAM protocol. The scanner fails closed if `MalwareScanning:ClamAv:Host` is missing, unreachable, or returns an unexpected response. Deploy ClamAV and configure its host/port before enabling uploads.
+- Soft-deleted documents are purged in batches of 100 only when `DocumentRetention:Enabled=true`. Set `DocumentRetention:DeletedDocumentRetentionDays` (1–3650 days). Blob deletion is performed before the database row is hard-deleted; a storage failure leaves the record available for retry.
+- Retention applies to deleted document versions and their blobs. Define a separate legal-hold and media-retention policy before extending automatic purge to other asset types.
+
+## Search and Reports
+- Global search filters candidate records in SQL rather than loading every person into memory. SQL Server full-text indexing is created conditionally when the SQL Server Full-Text Search feature is installed.
+- Set `Search:UseSqlServerFullText=true` only after verifying that the `Persons` full-text index exists. Otherwise leave it false and the relational SQL fallback is used.
+- Family PDF reports are available at `GET /api/v1.0/reports/family/{familyId}/pdf` and enforce family access and person visibility rules. Review QuestPDF's Community License eligibility for the organization; configure an appropriate QuestPDF license before commercial production use if the organization does not qualify.
+- The SQL Server integration test uses Testcontainers and Docker. CI sets `RUN_SQLSERVER_INTEGRATION_TESTS=true`; local runs can do the same when Docker is available.
 
 ## Database Provisioning (Code-first)
 1. Add migration:
