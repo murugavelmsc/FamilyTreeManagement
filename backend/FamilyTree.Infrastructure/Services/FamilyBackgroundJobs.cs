@@ -5,6 +5,7 @@ using FamilyTree.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FamilyTree.Infrastructure.Services;
 
@@ -15,7 +16,7 @@ public sealed class FamilyBackgroundJobs
     private readonly IEnumerable<INotificationService> _notificationServices;
     private readonly TimeProvider _timeProvider;
     private readonly IConfiguration? _configuration;
-    private readonly IBlobStorageService? _blobStorage;
+    private readonly IServiceProvider? _serviceProvider;
 
     public FamilyBackgroundJobs(
         FamilyTreeDbContext dbContext,
@@ -23,14 +24,14 @@ public sealed class FamilyBackgroundJobs
         IEnumerable<INotificationService> notificationServices,
         TimeProvider? timeProvider = null,
         IConfiguration? configuration = null,
-        IBlobStorageService? blobStorage = null)
+        IServiceProvider? serviceProvider = null)
     {
         _dbContext = dbContext;
         _logger = logger;
         _notificationServices = notificationServices;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _configuration = configuration;
-        _blobStorage = blobStorage;
+        _serviceProvider = serviceProvider;
     }
 
     public async Task PurgeExpiredDocuments(CancellationToken cancellationToken = default)
@@ -41,9 +42,10 @@ public sealed class FamilyBackgroundJobs
             return;
         }
 
-        if (_blobStorage == null)
-            throw new InvalidOperationException("Document retention is enabled but blob storage is not registered.");
+        if (_serviceProvider == null)
+            throw new InvalidOperationException("Document retention is enabled but the service provider is unavailable.");
 
+        var blobStorage = _serviceProvider.GetRequiredService<IBlobStorageService>();
         var retentionDays = Math.Clamp(_configuration.GetValue<int>("DocumentRetention:DeletedDocumentRetentionDays", 365), 1, 3650);
         var cutoff = _timeProvider.GetUtcNow().UtcDateTime.AddDays(-retentionDays);
         var expired = await _dbContext.Documents.IgnoreQueryFilters()
@@ -55,7 +57,7 @@ public sealed class FamilyBackgroundJobs
 
         foreach (var document in expired)
         {
-            await _blobStorage.DeleteAsync(document.FilePath, cancellationToken);
+            await blobStorage.DeleteAsync(document.FilePath, cancellationToken);
             _dbContext.Documents.Remove(document);
         }
 
