@@ -29,7 +29,7 @@ public class DocumentCommandHandlerTests
         context.Persons.Add(person);
         await context.SaveChangesAsync();
 
-        var handler = new UploadPersonDocumentCommandHandler(unitOfWork, mapper, new FakeBlobStorageService());
+        var handler = new UploadPersonDocumentCommandHandler(unitOfWork, mapper, new FakeBlobStorageService(), new CleanFileScanner());
 
         var result = await handler.Handle(new UploadPersonDocumentCommand
         {
@@ -81,6 +81,12 @@ public class DocumentCommandHandlerTests
         var deleted = await delete.Handle(new DeleteDocumentCommand { Id = document.Id }, CancellationToken.None);
 
         deleted.Should().BeTrue();
+    }
+
+    private sealed class CleanFileScanner : IFileScanner
+    {
+        public Task<FileScanResult> ScanAsync(Stream content, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new FileScanResult(true));
     }
 
     private class FakeBlobStorageService : IBlobStorageService
