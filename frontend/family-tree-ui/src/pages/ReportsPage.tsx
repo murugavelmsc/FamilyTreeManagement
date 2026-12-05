@@ -113,7 +113,7 @@ export default function ReportsPage() {
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={2} sx={{ mb: 3 }}>
         <Typography variant="h4">{t('Family Reports')}</Typography>
         <Stack direction="row" spacing={1}>
-          <Button variant="outlined" onClick={() => window.print()} disabled={!familyId}>Print preview</Button>
+          <Button variant="outlined" onClick={() => window.print()} disabled={!familyId}>{t("Print preview")}</Button>
           <Button className="print-action" variant="contained" onClick={() => void downloadFamilyPdf()} disabled={!familyId || reportType !== 'tree' || isDownloadingPdf}>
             {isDownloadingPdf ? <CircularProgress size={20} color="inherit" /> : 'Download family PDF'}
           </Button>
@@ -121,20 +121,20 @@ export default function ReportsPage() {
       </Stack>
       <Stack spacing={3} className="report-content">
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-          <TextField select label="Report" value={reportType} onChange={(event) => setReportType(event.target.value as ReportType)} fullWidth>
-            <MenuItem value="tree">Family Tree PDF</MenuItem>
-            <MenuItem value="person">Person Report</MenuItem>
-            <MenuItem value="book">Family Book</MenuItem>
+          <TextField select label={t("Report")} value={reportType} onChange={(event) => setReportType(event.target.value as ReportType)} fullWidth>
+            <MenuItem value="tree">{t("Family Tree PDF")}</MenuItem>
+            <MenuItem value="person">{t("Person Report")}</MenuItem>
+            <MenuItem value="book">{t("Family Book")}</MenuItem>
           </TextField>
-          <TextField select label="Family" value={familyId} onChange={(event) => void loadFamilyData(event.target.value)} fullWidth>
-            <MenuItem value="">Select a family</MenuItem>
+          <TextField select label={t("Family")} value={familyId} onChange={(event) => void loadFamilyData(event.target.value)} fullWidth>
+            <MenuItem value="">{t("Select a family")}</MenuItem>
             {families.map((item) => <MenuItem key={item.id} value={item.id}>{item.familyName}</MenuItem>)}
           </TextField>
         </Stack>
 
         {reportType === 'person' && familyId && (
-          <TextField select label="Person" value={personId} onChange={(event) => void loadPersonData(event.target.value)} fullWidth>
-            <MenuItem value="">Select a person</MenuItem>
+          <TextField select label={t("Person")} value={personId} onChange={(event) => void loadPersonData(event.target.value)} fullWidth>
+            <MenuItem value="">{t("Select a person")}</MenuItem>
             {people.map((person) => <MenuItem key={person.id} value={person.id}>{nameOf(person)}</MenuItem>)}
           </TextField>
         )}
@@ -142,10 +142,10 @@ export default function ReportsPage() {
         {familyId && reportType === 'tree' && (
           <Box>
             <Typography variant="h5">{family?.familyName}</Typography>
-            <Typography color="text.secondary">Family Tree</Typography>
+            <Typography color="text.secondary">{t("Family Tree")}</Typography>
             <Divider sx={{ my: 2 }} />
             {generationRows.map((generation, index) => <Typography key={index} variant="h6" sx={{ mb: 1 }}>Generation {index + 1}: {generation.join(', ')}</Typography>)}
-            {!generationRows.length && <Typography color="text.secondary">No generations recorded.</Typography>}
+            {!generationRows.length && <Typography color="text.secondary">{t("No generations recorded.")}</Typography>}
           </Box>
         )}
 
@@ -154,27 +154,27 @@ export default function ReportsPage() {
             <Typography variant="h5">{nameOf(selectedPerson)}</Typography>
             <Typography color="text.secondary">Family: {family?.familyName}</Typography>
             <Divider sx={{ my: 2 }} />
-            <Typography variant="h6">Parents, spouse, children, and siblings</Typography>
+            <Typography variant="h6">{t("Parents, spouse, children, and siblings")}</Typography>
             {personRelationships.map((relationship, index) => {
               const relatedId = relationship.personId === personId ? relationship.relatedPersonId : relationship.personId;
               return <Typography key={`${relatedId}-${index}`}>{relationshipNames[relationship.relationshipType] || 'Relationship'}: {peopleById.get(relatedId) ? nameOf(peopleById.get(relatedId)!) : 'Unknown'}</Typography>;
             })}
-            <Typography variant="h6" sx={{ mt: 2 }}>Events</Typography>
-            {personEvents.length ? personEvents.map((event) => <Typography key={event.id}>{eventNames[event.eventType] || 'Event'}: {event.title} ({formatDate(event.eventDate)})</Typography>) : <Typography color="text.secondary">No events recorded.</Typography>}
-            <Typography variant="h6" sx={{ mt: 2 }}>Locations</Typography>
-            {locations.length ? locations.map((location) => <Typography key={location.id}>{location.locationName}, {[location.city, location.state, location.country].filter(Boolean).join(', ')}</Typography>) : <Typography color="text.secondary">No locations recorded.</Typography>}
+            <Typography variant="h6" sx={{ mt: 2 }}>{t("Events")}</Typography>
+            {personEvents.length ? personEvents.map((event) => <Typography key={event.id}>{eventNames[event.eventType] || 'Event'}: {event.title} ({formatDate(event.eventDate)})</Typography>) : <Typography color="text.secondary">{t("No events recorded.")}</Typography>}
+            <Typography variant="h6" sx={{ mt: 2 }}>{t("Locations")}</Typography>
+            {locations.length ? locations.map((location) => <Typography key={location.id}>{location.locationName}, {[location.city, location.state, location.country].filter(Boolean).join(', ')}</Typography>) : <Typography color="text.secondary">{t("No locations recorded.")}</Typography>}
           </Box>
         )}
 
         {reportType === 'book' && familyId && (
           <Stack spacing={3}>
-            <Box><Typography variant="h3">{family?.familyName}</Typography><Typography variant="h5">Family Book</Typography></Box>
+            <Box><Typography variant="h3">{family?.familyName}</Typography><Typography variant="h5">{t("Family Book")}</Typography></Box>
             <Divider />
-            <Box><Typography variant="h5">Family Introduction</Typography><Typography>{family?.description || 'A record of the family history and members.'}</Typography></Box>
-            <Box><Typography variant="h5">Family Tree and Generations</Typography>{generationRows.map((generation, index) => <Typography key={index}>Generation {index + 1}: {generation.join(', ')}</Typography>)}</Box>
-            <Box><Typography variant="h5">Member Profiles</Typography>{people.map((person) => <Typography key={person.id}>{nameOf(person)} | Born {formatDate(person.dateOfBirth)} | {person.isAlive ?? !person.dateOfDeath ? 'Living' : `Died ${formatDate(person.dateOfDeath)}`}</Typography>)}</Box>
-            <Box><Typography variant="h5">Timeline and Historical Events</Typography>{events.map((event) => <Typography key={event.id}>{formatDate(event.eventDate)} | {event.title}</Typography>)}</Box>
-            <Box><Typography variant="h5">Family Locations and Photos</Typography><Typography>Locations and uploaded family media are preserved in the family record.</Typography></Box>
+            <Box><Typography variant="h5">{t("Family Introduction")}</Typography><Typography>{family?.description || 'A record of the family history and members.'}</Typography></Box>
+            <Box><Typography variant="h5">{t("Family Tree and Generations")}</Typography>{generationRows.map((generation, index) => <Typography key={index}>Generation {index + 1}: {generation.join(', ')}</Typography>)}</Box>
+            <Box><Typography variant="h5">{t("Member Profiles")}</Typography>{people.map((person) => <Typography key={person.id}>{nameOf(person)} | Born {formatDate(person.dateOfBirth)} | {person.isAlive ?? !person.dateOfDeath ? 'Living' : `Died ${formatDate(person.dateOfDeath)}`}</Typography>)}</Box>
+            <Box><Typography variant="h5">{t("Timeline and Historical Events")}</Typography>{events.map((event) => <Typography key={event.id}>{formatDate(event.eventDate)} | {event.title}</Typography>)}</Box>
+            <Box><Typography variant="h5">{t("Family Locations and Photos")}</Typography><Typography>{t("Locations and uploaded family media are preserved in the family record.")}</Typography></Box>
           </Stack>
         )}
         {message && <Typography color="error">{message}</Typography>}
