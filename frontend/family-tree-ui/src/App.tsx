@@ -148,6 +148,11 @@ export default function App() {
   }, [language]);
 
   useEffect(() => {
+    document.documentElement.lang = language === 'ta' ? 'ta-IN' : language === 'hi' ? 'hi-IN' : 'en';
+    document.documentElement.dir = 'ltr';
+  }, [language]);
+
+  useEffect(() => {
     if (!initialized || !token) return;
     let active = true;
     apiClient.get<{ language: string }>('/user-preferences/language')
