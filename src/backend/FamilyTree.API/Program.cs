@@ -60,6 +60,13 @@ builder.Services.AddValidatorsFromAssembly(typeof(MappingProfile).Assembly);
 // Add Authentication
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
 var secretKey = jwtSettings["SecretKey"];
+if (string.IsNullOrWhiteSpace(secretKey) || Encoding.UTF8.GetByteCount(secretKey) < 32)
+{
+    throw new InvalidOperationException(
+        "JwtSettings:SecretKey is missing or shorter than 32 bytes. Set it outside source control, " +
+        "for example with 'dotnet user-secrets set JwtSettings:SecretKey <random value>' or the " +
+        "JwtSettings__SecretKey environment variable.");
+}
 var issuer = jwtSettings["Issuer"] ?? "FamilyTree.API";
 var audience = jwtSettings["Audience"] ?? "FamilyTree.Client";
 
@@ -106,26 +113,8 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
-    options.AddPolicy("FamilyWrite", policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor", "Admin", "FamilyManager"));
-    options.AddPolicy("FamilyRead", policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor", "Viewer", "Guest", "Admin", "FamilyManager"));
-    options.AddPolicy(PermissionCatalog.FamilyView, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor", "Viewer", "Guest"));
-    options.AddPolicy(PermissionCatalog.FamilyUpdate, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor"));
-    options.AddPolicy(PermissionCatalog.PersonView, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor", "Viewer", "Guest"));
-    options.AddPolicy(PermissionCatalog.PersonCreate, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor"));
-    options.AddPolicy(PermissionCatalog.PersonUpdate, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor"));
-    options.AddPolicy(PermissionCatalog.PersonDelete, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin"));
-    options.AddPolicy(PermissionCatalog.RelationshipCreate, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor"));
-    options.AddPolicy(PermissionCatalog.RelationshipUpdate, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor"));
-    options.AddPolicy(PermissionCatalog.RelationshipDelete, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin"));
-    options.AddPolicy(PermissionCatalog.MediaView, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor", "Viewer", "Guest"));
-    options.AddPolicy(PermissionCatalog.MediaUpload, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor"));
-    options.AddPolicy(PermissionCatalog.MediaDelete, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor"));
-    options.AddPolicy(PermissionCatalog.DocumentView, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor", "Viewer", "Guest"));
-    options.AddPolicy(PermissionCatalog.DocumentUpload, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor"));
-    options.AddPolicy(PermissionCatalog.FamilyTreeView, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor", "Viewer", "Guest"));
-    options.AddPolicy(PermissionCatalog.FamilyTreeEdit, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor"));
-    options.AddPolicy(PermissionCatalog.MemberInvite, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor"));
-    options.AddPolicy(PermissionCatalog.MemberRemove, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin"));
+    // Family-level permissions are enforced by FamilyAccessFilter (per family, per request).
+    // The JWT carries platform roles only, so family role names must not be used in policies.
 });
 
 // API versioning
@@ -260,9 +249,9 @@ A comprehensive RESTful API for managing family trees, including persons, relati
 - **Family Tree Visualization**: Generate hierarchical family tree structures
 
 ## Authorization Roles
-- **Admin**: Full access to all endpoints
-- **FamilyManager**: Can create/update families and persons
-- **Viewer**: Read-only access
+- **Admin**: Platform administrator (administration and audit endpoints, access to every family)
+- **User**: Every registered user. Access to a family comes from ownership or a family share
+  (FamilyOwner, FamilyAdmin, Editor, Contributor, Viewer, Guest), checked on every request
 
 ## Getting Started
 1. Register a new user account via /api/v1/Auth/register
@@ -323,10 +312,14 @@ var app = builder.Build();
 var recurringJobManager = app.Services.GetRequiredService<IRecurringJobManager>();
 recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("generate-thumbnails", jobs => jobs.GenerateThumbnails(), Cron.Hourly);
 recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("birthday-notifications", jobs => jobs.SendBirthdayNotifications(), Cron.Hourly);
-recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("anniversary-notifications", jobs => jobs.SendAnniversaryNotifications(CancellationToken.None), Cron.Daily);
+// Hourly so each family's local date is reached in its own time zone; the unique occurrence key prevents repeats.
+recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("anniversary-notifications", jobs => jobs.SendAnniversaryNotifications(CancellationToken.None), Cron.Hourly);
 recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("rebuild-family-tree-cache", jobs => jobs.RebuildFamilyTreeCache(), Cron.Hourly);
 
-// Configure the HTTP request pipeline - ALWAYS ENABLE SWAGGER
+// Swagger is for development only unless Swagger:Enabled is set explicitly.
+var swaggerEnabled = app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Swagger:Enabled");
+if (swaggerEnabled)
+{
 app.UseSwagger();
 app.UseSwaggerUI(c =>
 {
@@ -340,6 +333,7 @@ app.UseSwaggerUI(c =>
     c.EnableFilter();
     c.ShowExtensions();
 });
+}
 
 app.UseHttpsRedirection();
 
@@ -359,13 +353,16 @@ app.UseAuthorization();
 // Hangfire Dashboard with simple authorization
 app.UseHangfireDashboard("/hangfire", new DashboardOptions
 {
-    Authorization = new[] { new HangfireAuthFilter() }
+    Authorization = new[] { new HangfireAuthorizationFilter() }
 });
 
 app.MapControllers();
 app.MapHub<NotificationHub>("/hubs/notifications");
 app.MapHealthChecks("/health");
-app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
+if (swaggerEnabled)
+{
+    app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
+}
 
 // Database Migration with Error Handling
 using (var scope = app.Services.CreateScope())
@@ -404,7 +401,8 @@ using (var scope = app.Services.CreateScope())
 try
 {
     Log.Information("Starting Family Tree API at {Time}", DateTime.UtcNow);
-    Log.Information("Swagger UI available at: {Url}", app.Environment.IsDevelopment() ? "https://localhost:5001" : "Application root URL");
+    if (swaggerEnabled)
+        Log.Information("Swagger UI is enabled at the application root.");
     app.Run();
 }
 catch (Exception ex)
@@ -414,24 +412,4 @@ catch (Exception ex)
 finally
 {
     Log.CloseAndFlush();
-}
-
-// Hangfire Authorization Filter
-public class HangfireAuthFilter : IDashboardAuthorizationFilter
-{
-    public bool Authorize(DashboardContext context)
-    {
-        var httpContext = context.GetHttpContext();
-
-        // In development, allow all access
-        // In production, require authentication
-        var env = httpContext.RequestServices.GetRequiredService<IWebHostEnvironment>();
-
-        if (env.IsDevelopment())
-        {
-            return true;
-        }
-
-        return httpContext.User.Identity?.IsAuthenticated == true;
-    }
 }

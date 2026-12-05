@@ -4,7 +4,7 @@ services:
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
       - ACCEPT_EULA=Y
-      - SA_PASSWORD=YourStrong!Passw0rd
+      - SA_PASSWORD=${SA_PASSWORD:?Set SA_PASSWORD in docker/.env (see .env.example)}
     ports:
       - "1433:1433"
     volumes:
@@ -21,9 +21,9 @@ services:
       dockerfile: src/backend/FamilyTree.API/Dockerfile
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=FamilyTreeDB;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True;
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=FamilyTreeDB;User Id=sa;Password=${SA_PASSWORD:?Set SA_PASSWORD in docker/.env};TrustServerCertificate=True;
       - ConnectionStrings__Redis=redis:6379
-      - JwtSettings__SecretKey=your-super-secret-key-change-this-in-production-to-something-secure-and-long
+      - JwtSettings__SecretKey=${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in docker/.env (see .env.example)}
       - JwtSettings__Issuer=FamilyTree.API
       - JwtSettings__Audience=FamilyTree.Client
       - JwtSettings__ExpiresMinutes=15

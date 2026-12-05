@@ -27,9 +27,10 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, U
 
     public async Task<UserDto> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
     {
+        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
         var exists = await _unitOfWork.Repository<User>()
             .GetQueryable()
-            .AnyAsync(x => x.Email == request.Email, cancellationToken);
+            .AnyAsync(x => x.Email == normalizedEmail, cancellationToken);
 
         if (exists)
         {
@@ -39,7 +40,7 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, U
         var user = new User
         {
             Id = Guid.NewGuid(),
-            Email = request.Email.Trim().ToLowerInvariant(),
+            Email = normalizedEmail,
             PasswordHash = _passwordHasher.HashPassword(request.Password),
             FirstName = request.FirstName.Trim(),
             LastName = request.LastName.Trim(),

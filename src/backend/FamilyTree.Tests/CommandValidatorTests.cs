@@ -60,4 +60,55 @@ public class CommandValidatorTests
 
         validator.Validate(command).IsValid.Should().BeFalse();
     }
+
+    [Theory]
+    [InlineData("Short1", false)]
+    [InlineData("elevenchars", false)]
+    [InlineData("twelve-chars", true)]
+    [InlineData("a long passphrase without digits", true)]
+    [InlineData("password12345", false)]
+    [InlineData("aaaaaaaaaaaaaaaa", false)]
+    public void RegisterUserValidator_ShouldApplyPasswordPolicy(string password, bool expectedValid)
+    {
+        var validator = new RegisterUserCommandValidator();
+        var command = new RegisterUserCommand
+        {
+            Email = "person@example.com",
+            Password = password,
+            FirstName = "Test",
+            LastName = "User"
+        };
+
+        validator.Validate(command).IsValid.Should().Be(expectedValid);
+    }
+
+    [Fact]
+    public void RegisterUserValidator_ShouldRejectPasswordLongerThan72Bytes()
+    {
+        var validator = new RegisterUserCommandValidator();
+        var command = new RegisterUserCommand
+        {
+            Email = "person@example.com",
+            Password = new string('x', 36) + new string('y', 37),
+            FirstName = "Test",
+            LastName = "User"
+        };
+
+        validator.Validate(command).IsValid.Should().BeFalse();
+    }
+
+    [Fact]
+    public void RegisterUserValidator_ShouldRejectPasswordEqualToEmail()
+    {
+        var validator = new RegisterUserCommandValidator();
+        var command = new RegisterUserCommand
+        {
+            Email = "someone.long@example.com",
+            Password = "someone.long@example.com",
+            FirstName = "Test",
+            LastName = "User"
+        };
+
+        validator.Validate(command).IsValid.Should().BeFalse();
+    }
 }

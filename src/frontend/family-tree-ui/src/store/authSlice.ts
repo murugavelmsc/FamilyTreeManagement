@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import { apiClient } from '../services/apiClient';
+import { apiClient, refreshSession } from '../services/apiClient';
+import { clearLegacyStoredAuth, setAccessToken } from '../services/tokenStore';
 
 type LoginApiResponse = {
   userId?: string;
@@ -15,39 +16,19 @@ type AuthState = {
   email: string | null;
   userId: string | null;
   status: 'idle' | 'loading' | 'failed';
+  // False until the first attempt to restore the session from the refresh cookie ends.
+  initialized: boolean;
 };
 
-const storedToken = localStorage.getItem('family-tree-token');
-const sanitizedToken = storedToken && storedToken !== 'undefined' && storedToken !== 'null'
-  ? storedToken
-  : null;
-
-const storedEmail = localStorage.getItem('family-tree-email');
-const sanitizedEmail = storedEmail && storedEmail !== 'undefined' && storedEmail !== 'null'
-  ? storedEmail
-  : null;
-const storedUserId = localStorage.getItem('family-tree-user-id');
-const sanitizedUserId = storedUserId && storedUserId !== 'undefined' && storedUserId !== 'null'
-  ? storedUserId
-  : null;
-
-if (!sanitizedToken) {
-  localStorage.removeItem('family-tree-token');
-}
-
-if (!sanitizedEmail) {
-  localStorage.removeItem('family-tree-email');
-}
-
-if (!sanitizedUserId) {
-  localStorage.removeItem('family-tree-user-id');
-}
+// Remove tokens that older versions left in localStorage.
+clearLegacyStoredAuth();
 
 const initialState: AuthState = {
-  token: sanitizedToken,
-  email: sanitizedEmail,
-  userId: sanitizedUserId,
-  status: 'idle'
+  token: null,
+  email: null,
+  userId: null,
+  status: 'idle',
+  initialized: false
 };
 
 export const login = createAsyncThunk('auth/login', async (payload: { email: string; password: string }) => {
@@ -60,20 +41,27 @@ export const login = createAsyncThunk('auth/login', async (payload: { email: str
     throw new Error('Login response did not include a token.');
   }
 
+  setAccessToken(token);
   return { token, email, userId };
 });
 
+// Called once when the app starts: the access token is not stored in the browser,
+// so a page reload asks the API for a new one using the HttpOnly refresh cookie.
+export const restoreSession = createAsyncThunk('auth/restoreSession', async () => refreshSession());
+
 export const logout = createAsyncThunk('auth/logout', async () => {
-  await apiClient.post('/Auth/logout');
+  try {
+    await apiClient.post('/Auth/logout');
+  } finally {
+    setAccessToken(null);
+  }
 });
 
-const clearStoredAuth = (state: AuthState) => {
+const clearAuth = (state: AuthState) => {
   state.token = null;
   state.email = null;
   state.userId = null;
-  localStorage.removeItem('family-tree-token');
-  localStorage.removeItem('family-tree-email');
-  localStorage.removeItem('family-tree-user-id');
+  state.status = 'idle';
 };
 
 const authSlice = createSlice({
@@ -87,23 +75,29 @@ const authSlice = createSlice({
       })
       .addCase(login.fulfilled, (state, action) => {
         state.status = 'idle';
+        state.initialized = true;
         state.token = action.payload.token;
         state.email = action.payload.email;
         state.userId = action.payload.userId;
-        localStorage.setItem('family-tree-token', action.payload.token);
-        localStorage.setItem('family-tree-email', action.payload.email);
-        if (action.payload.userId) {
-          localStorage.setItem('family-tree-user-id', action.payload.userId);
-        }
       })
       .addCase(login.rejected, (state) => {
         state.status = 'failed';
       })
+      .addCase(restoreSession.fulfilled, (state, action) => {
+        state.initialized = true;
+        state.token = action.payload.token;
+        state.email = action.payload.email;
+        state.userId = action.payload.userId;
+      })
+      .addCase(restoreSession.rejected, (state) => {
+        state.initialized = true;
+        clearAuth(state);
+      })
       .addCase(logout.fulfilled, (state) => {
-        clearStoredAuth(state);
+        clearAuth(state);
       })
       .addCase(logout.rejected, (state) => {
-        clearStoredAuth(state);
+        clearAuth(state);
       });
   }
 });

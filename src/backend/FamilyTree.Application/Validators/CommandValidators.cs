@@ -1,3 +1,4 @@
+using System.Text;
 using FluentValidation;
 using FamilyTree.Application.Commands;
 using FamilyTree.Application.Rules;
@@ -352,6 +353,32 @@ public class CreateAddressCommandValidator : AbstractValidator<CreateAddressComm
     }
 }
 
+public static class PasswordPolicy
+{
+    public const int MinimumLength = 12;
+
+    // BCrypt only uses the first 72 bytes, so longer passwords are rejected, never truncated.
+    public const int MaximumBytes = 72;
+
+    // Common passwords that are long enough to pass the length rule.
+    private static readonly HashSet<string> CommonPasswords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "password1234", "password12345", "password123456", "passwordpassword", "passw0rd1234",
+        "123456789012", "1234567890123", "12345678901234", "111111111111", "000000000000",
+        "qwertyuiop12", "qwertyuiopas", "qwertyuiop123", "asdfghjkl123", "1q2w3e4r5t6y",
+        "iloveyou1234", "welcome12345", "letmein12345", "administrator", "adminadmin123",
+        "changeme1234", "familytree123", "familytree1234", "abcdefghijkl", "abc123abc123"
+    };
+
+    public static bool IsCommon(string? password)
+    {
+        if (string.IsNullOrEmpty(password))
+            return false;
+        var trimmed = password.Trim();
+        return CommonPasswords.Contains(trimmed) || trimmed.Distinct().Count() <= 2;
+    }
+}
+
 public class RegisterUserCommandValidator : AbstractValidator<RegisterUserCommand>
 {
     public RegisterUserCommandValidator()
@@ -361,10 +388,19 @@ public class RegisterUserCommandValidator : AbstractValidator<RegisterUserComman
             .EmailAddress().WithMessage("Email must be a valid email address");
 
         RuleFor(x => x.Password)
+            .Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage("Password is required")
-            .MinimumLength(8).WithMessage("Password must be at least 8 characters")
-            .Matches(@"[A-Z]").WithMessage("Password must contain at least one uppercase letter")
-            .Matches(@"[0-9]").WithMessage("Password must contain at least one digit");
+            .MinimumLength(PasswordPolicy.MinimumLength)
+                .WithMessage($"Password must be at least {PasswordPolicy.MinimumLength} characters")
+            .Must(password => Encoding.UTF8.GetByteCount(password) <= PasswordPolicy.MaximumBytes)
+                .WithMessage($"Password must be at most {PasswordPolicy.MaximumBytes} bytes long")
+            .Must(password => !PasswordPolicy.IsCommon(password))
+                .WithMessage("Password is too common. Choose a longer, less predictable password");
+
+        RuleFor(x => x)
+            .Must(command => !string.Equals(command.Password?.Trim(), command.Email?.Trim(), StringComparison.OrdinalIgnoreCase))
+            .WithName("Password")
+            .WithMessage("Password must not be the same as the email address");
 
         RuleFor(x => x.FirstName)
             .NotEmpty().WithMessage("First name is required");

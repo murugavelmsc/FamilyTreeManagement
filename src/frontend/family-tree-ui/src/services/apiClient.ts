@@ -1,9 +1,19 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios';
+import { getAccessToken, setAccessToken } from './tokenStore';
 
 type RetryableRequestConfig = InternalAxiosRequestConfig & { _retry?: boolean };
-type RefreshApiResponse = { token?: string; Token?: string };
+type RefreshApiResponse = {
+  token?: string;
+  Token?: string;
+  email?: string;
+  Email?: string;
+  userId?: string;
+  UserId?: string;
+};
 
-let refreshInFlight: Promise<string> | null = null;
+export type RefreshedSession = { token: string; email: string | null; userId: string | null };
+
+let refreshInFlight: Promise<RefreshedSession> | null = null;
 
 export const getApiErrorMessage = (error: any): string => {
   const data = error?.response?.data;
@@ -42,9 +52,33 @@ export const apiClient = axios.create({
   withCredentials: true
 });
 
+// One shared refresh request: the refresh token rotates on every use, so two parallel
+// calls would look like token reuse and revoke the whole session.
+export const refreshSession = (): Promise<RefreshedSession> => {
+  refreshInFlight ??= axios.post<RefreshApiResponse>(
+    `${apiClient.defaults.baseURL}/Auth/refresh`,
+    undefined,
+    { withCredentials: true, timeout: apiClient.defaults.timeout }
+  ).then((response) => {
+    const token = response.data.token ?? response.data.Token;
+    if (!token) {
+      throw new Error('Refresh response did not include an access token.');
+    }
+    setAccessToken(token);
+    return {
+      token,
+      email: response.data.email ?? response.data.Email ?? null,
+      userId: response.data.userId ?? response.data.UserId ?? null
+    };
+  }).finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
+};
+
 apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('family-tree-token');
-  if (token && token !== 'undefined' && token !== 'null') {
+  const token = getAccessToken();
+  if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
@@ -63,37 +97,18 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 401 && request && !request._retry && !isAuthRequest) {
       request._retry = true;
       try {
-        refreshInFlight ??= axios.post<RefreshApiResponse>(
-          `${apiClient.defaults.baseURL}/Auth/refresh`,
-          undefined,
-          { withCredentials: true, timeout: apiClient.defaults.timeout }
-        ).then((response) => {
-          const token = response.data.token ?? response.data.Token;
-          if (!token) {
-            throw new Error('Refresh response did not include an access token.');
-          }
-          localStorage.setItem('family-tree-token', token);
-          return token;
-        }).finally(() => {
-          refreshInFlight = null;
-        });
-
-        const token = await refreshInFlight;
+        const { token } = await refreshSession();
         request.headers.Authorization = `Bearer ${token}`;
         return apiClient(request);
       } catch (refreshError) {
-        localStorage.removeItem('family-tree-token');
-        localStorage.removeItem('family-tree-email');
-        localStorage.removeItem('family-tree-user-id');
+        setAccessToken(null);
         if (window.location.pathname !== '/login') {
           window.location.assign('/login');
         }
         return Promise.reject(refreshError);
       }
     } else if (error.response?.status === 401) {
-      localStorage.removeItem('family-tree-token');
-      localStorage.removeItem('family-tree-email');
-      localStorage.removeItem('family-tree-user-id');
+      setAccessToken(null);
       if (window.location.pathname !== '/login') {
         window.location.assign('/login');
       }

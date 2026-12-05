@@ -1,4 +1,4 @@
-import { AppBar, Box, Button, Container, Menu, MenuItem, Select, Stack, Toolbar, Typography } from '@mui/material';
+import { AppBar, Box, Button, CircularProgress, Container, Menu, MenuItem, Select, Stack, Toolbar, Typography } from '@mui/material';
 import type { SelectChangeEvent } from '@mui/material';
 import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -23,7 +23,7 @@ import NotificationsPage from './pages/NotificationsPage';
 import DocumentManagementPage from './pages/DocumentManagementPage';
 import GenerationManagementPage from './pages/GenerationManagementPage';
 import AdministrationPage from './pages/AdministrationPage';
-import { logout } from './store/authSlice';
+import { logout, restoreSession } from './store/authSlice';
 import { AppDispatch, RootState } from './store/store';
 
 export type LanguageCode = 'en' | 'ta' | 'hi';
@@ -77,7 +77,12 @@ const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
 
 export default function App() {
   const dispatch = useDispatch<AppDispatch>();
-  const { token, email } = useSelector((state: RootState) => state.auth);
+  const { token, email, initialized } = useSelector((state: RootState) => state.auth);
+
+  useEffect(() => {
+    // The access token is kept in memory only; restore it from the refresh cookie after a reload.
+    void dispatch(restoreSession());
+  }, [dispatch]);
   const [language, setLanguage] = useState<LanguageCode>(() => {
     const saved = localStorage.getItem(languageStorageKey);
     if (saved === 'ta' || saved === 'hi' || saved === 'en') {
@@ -191,6 +196,11 @@ export default function App() {
         </Toolbar>
       </AppBar>
       <Container sx={{ py: 4 }} className="page-enter">
+        {!initialized ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+            <CircularProgress aria-label="Restoring your session" />
+          </Box>
+        ) : (
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/login" element={<LoginPage />} />
@@ -214,6 +224,7 @@ export default function App() {
           <Route path="/generations" element={<GenerationManagementPage />} />
           <Route path="/administration" element={<AdministrationPage />} />
         </Routes>
+        )}
       </Container>
     </Box>
   );

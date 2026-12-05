@@ -8,6 +8,7 @@ import { Background, Controls, Handle, MiniMap, Position, ReactFlow, type Edge, 
 import '@xyflow/react/dist/style.css';
 import PageCard from '../components/PageCard';
 import { apiClient } from '../services/apiClient';
+import { getAccessToken } from '../services/tokenStore';
 
 type PersonAttributes = {
   personId: string;
@@ -1034,7 +1035,7 @@ export default function FamilyTreePage() {
     const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'https://localhost:56082/api/v1.0';
     const hubUrl = `${apiBaseUrl.replace(/\/api\/v\d+\.\d+$/, '')}/hubs/notifications`;
     const connection = new HubConnectionBuilder()
-      .withUrl(hubUrl, { accessTokenFactory: () => localStorage.getItem('family-tree-token') ?? '' })
+      .withUrl(hubUrl, { accessTokenFactory: () => getAccessToken() ?? '' })
       .withAutomaticReconnect()
       .configureLogging(LogLevel.Warning)
       .build();

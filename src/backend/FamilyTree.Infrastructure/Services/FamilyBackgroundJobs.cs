@@ -65,7 +65,7 @@ public sealed class FamilyBackgroundJobs
 
         foreach (var family in families)
         {
-            var timeZone = TimeZoneInfo.FindSystemTimeZoneById(family.TimeZoneId);
+            var timeZone = ResolveTimeZone(family.TimeZoneId);
             var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, timeZone).DateTime);
             var observeLeapDayBirthday = localDate.Month == 2 &&
                                          localDate.Day == 28 &&
@@ -172,6 +172,22 @@ public sealed class FamilyBackgroundJobs
         _logger.LogInformation("SendBirthdayNotifications found {BirthdayCount} birthdays for {Date}.", birthdayCount, now.UtcDateTime);
     }
 
+    // A bad or unknown time zone ID must not stop reminders for every other family.
+    private TimeZoneInfo ResolveTimeZone(string? timeZoneId)
+    {
+        if (string.IsNullOrWhiteSpace(timeZoneId))
+            return TimeZoneInfo.Utc;
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+        }
+        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            _logger.LogWarning("Unknown family time zone '{TimeZoneId}'; using UTC.", timeZoneId);
+            return TimeZoneInfo.Utc;
+        }
+    }
+
     private static bool CanSeeBirthday(PersonVisibility visibility, FamilyAccessLevel accessLevel) =>
         visibility switch
         {
@@ -194,7 +210,7 @@ public sealed class FamilyBackgroundJobs
 
         foreach (var family in families)
         {
-            var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(family.TimeZoneId)).DateTime);
+            var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, ResolveTimeZone(family.TimeZoneId)).DateTime);
             var observeLeapDayAnniversary = localDate.Month == 2 &&
                                             localDate.Day == 28 &&
                                             !DateTime.IsLeapYear(localDate.Year);

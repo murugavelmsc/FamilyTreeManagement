@@ -1,0 +1,823 @@
+diff --git a/docker/.env.example b/docker/.env.example
+new file mode 100644
+index 0000000..1e8485e
+--- /dev/null
++++ b/docker/.env.example
+@@ -0,0 +1,5 @@
++# Copy this file to docker/.env (which is not committed) and fill in your own values.
++# SQL Server needs a strong password: at least 8 characters with upper case, lower case, digits and symbols.
++SA_PASSWORD=
++# At least 32 random characters, for example: openssl rand -base64 48
++JWT_SECRET_KEY=
+diff --git a/docker/docker-compose.yml b/docker/docker-compose.yml
+index 9aef260..25f01fd 100644
+--- a/docker/docker-compose.yml
++++ b/docker/docker-compose.yml
+@@ -4,7 +4,7 @@ services:
+     image: mcr.microsoft.com/mssql/server:2022-latest
+     environment:
+       - ACCEPT_EULA=Y
+-      - SA_PASSWORD=YourStrong!Passw0rd
++      - SA_PASSWORD=${SA_PASSWORD:?Set SA_PASSWORD in docker/.env (see .env.example)}
+     ports:
+       - "1433:1433"
+     volumes:
+@@ -21,9 +21,9 @@ services:
+       dockerfile: src/backend/FamilyTree.API/Dockerfile
+     environment:
+       - ASPNETCORE_ENVIRONMENT=Development
+-      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=FamilyTreeDB;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True;
++      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=FamilyTreeDB;User Id=sa;Password=${SA_PASSWORD:?Set SA_PASSWORD in docker/.env};TrustServerCertificate=True;
+       - ConnectionStrings__Redis=redis:6379
+-      - JwtSettings__SecretKey=your-super-secret-key-change-this-in-production-to-something-secure-and-long
++      - JwtSettings__SecretKey=${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in docker/.env (see .env.example)}
+       - JwtSettings__Issuer=FamilyTree.API
+       - JwtSettings__Audience=FamilyTree.Client
+       - JwtSettings__ExpiresMinutes=15
+diff --git a/docs/Production-Hardening.md b/docs/Production-Hardening.md
+index 9316b22..570ae78 100644
+--- a/docs/Production-Hardening.md
++++ b/docs/Production-Hardening.md
+@@ -1,9 +1,14 @@
+ # Production Hardening Notes
+ 
+ ## Security Policies
+-- `AdminOnly`: Admin role only.
+-- `FamilyWrite`: Admin + FamilyManager.
+-- `FamilyRead`: Admin + FamilyManager + Viewer.
++- `AdminOnly`: platform `Admin` role. Used by the administration and audit-log controllers.
++- Family permissions are not policies. `FamilyAccessFilter` checks the user's access level for the family on every request (404 for no access, 403 for too low a level). The JWT carries platform roles (`Admin`, `User`) and a security stamp only.
++
++## Secrets and Configuration
++- `JwtSettings:SecretKey` is empty in `appsettings.json` and the API refuses to start without a value of at least 32 bytes. Set it with `dotnet user-secrets`, an environment variable (`JwtSettings__SecretKey`) or a secret store.
++- Docker Compose reads `SA_PASSWORD` and `JWT_SECRET_KEY` from `docker/.env` (copy `docker/.env.example`). Do not commit `.env`.
++- Swagger is enabled only in Development, or when `Swagger:Enabled` is `true`.
++- The Hangfire dashboard at `/hangfire` is open to a signed-in `Admin`; in Development it is also open to requests from the same machine.
+ 
+ ## Caching Strategy
+ Output cache policies configured in Program:
+@@ -21,8 +26,8 @@ The current ancestry queries use indexed `PersonRelationship` traversal with vis
+ Introduce `PersonAncestor(AncestorId, DescendantId, Depth)` only after production profiling shows ancestry queries remain slow after indexing and tree-cache tuning. The rollout should backfill existing paths, maintain rows transactionally when parent relationships change, and compare query latency/storage/write cost before making it the default read model.
+ 
+ ## Hangfire
+-- Dashboard enabled at `/hangfire`.
+-- Recurring maintenance job scheduled daily at 02:00 UTC.
++- Dashboard at `/hangfire` (see Secrets and Configuration for who can open it).
++- Recurring jobs: thumbnails (hourly), birthday notifications (hourly), anniversary notifications (hourly), family-tree cache placeholder (hourly).
+ 
+ ## Database Provisioning (Code-first)
+ 1. Add migration:
+diff --git a/src/backend/FamilyTree.API/Middleware/HangfireAuthorizationFilter.cs b/src/backend/FamilyTree.API/Middleware/HangfireAuthorizationFilter.cs
+index aee6d89..39b1171 100644
+--- a/src/backend/FamilyTree.API/Middleware/HangfireAuthorizationFilter.cs
++++ b/src/backend/FamilyTree.API/Middleware/HangfireAuthorizationFilter.cs
+@@ -1,17 +1,25 @@
++using System.Net;
+ using Hangfire.Dashboard;
+ using Microsoft.AspNetCore.Hosting;
+ using Microsoft.Extensions.DependencyInjection;
+ 
+ namespace FamilyTree.API.Middleware;
+ 
++/// <summary>
++/// Protects the Hangfire dashboard. Only a signed-in platform Admin may open it.
++/// In the Development environment a request from the same machine is also allowed.
++/// </summary>
+ public class HangfireAuthorizationFilter : IDashboardAuthorizationFilter
+ {
+     public bool Authorize(DashboardContext context)
+     {
+         var httpContext = context.GetHttpContext();
+ 
+-        // Allow in development, require authentication in production
+-        return httpContext.User.Identity?.IsAuthenticated == true 
+-            || httpContext.RequestServices.GetRequiredService<IWebHostEnvironment>().IsDevelopment();
++        if (httpContext.User.Identity?.IsAuthenticated == true && httpContext.User.IsInRole("Admin"))
++            return true;
++
++        var environment = httpContext.RequestServices.GetRequiredService<IWebHostEnvironment>();
++        var remoteAddress = httpContext.Connection.RemoteIpAddress;
++        return environment.IsDevelopment() && remoteAddress != null && IPAddress.IsLoopback(remoteAddress);
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/src/backend/FamilyTree.API/Program.cs b/src/backend/FamilyTree.API/Program.cs
+index 1679a86..4464d04 100644
+--- a/src/backend/FamilyTree.API/Program.cs
++++ b/src/backend/FamilyTree.API/Program.cs
+@@ -60,6 +60,13 @@ builder.Services.AddValidatorsFromAssembly(typeof(MappingProfile).Assembly);
+ // Add Authentication
+ var jwtSettings = builder.Configuration.GetSection("JwtSettings");
+ var secretKey = jwtSettings["SecretKey"];
++if (string.IsNullOrWhiteSpace(secretKey) || Encoding.UTF8.GetByteCount(secretKey) < 32)
++{
++    throw new InvalidOperationException(
++        "JwtSettings:SecretKey is missing or shorter than 32 bytes. Set it outside source control, " +
++        "for example with 'dotnet user-secrets set JwtSettings:SecretKey <random value>' or the " +
++        "JwtSettings__SecretKey environment variable.");
++}
+ var issuer = jwtSettings["Issuer"] ?? "FamilyTree.API";
+ var audience = jwtSettings["Audience"] ?? "FamilyTree.Client";
+ 
+@@ -106,26 +113,8 @@ builder.Services.AddAuthentication(options =>
+ builder.Services.AddAuthorization(options =>
+ {
+     options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
+-    options.AddPolicy("FamilyWrite", policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor", "Admin", "FamilyManager"));
+-    options.AddPolicy("FamilyRead", policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor", "Viewer", "Guest", "Admin", "FamilyManager"));
+-    options.AddPolicy(PermissionCatalog.FamilyView, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor", "Viewer", "Guest"));
+-    options.AddPolicy(PermissionCatalog.FamilyUpdate, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor"));
+-    options.AddPolicy(PermissionCatalog.PersonView, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor", "Viewer", "Guest"));
+-    options.AddPolicy(PermissionCatalog.PersonCreate, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor"));
+-    options.AddPolicy(PermissionCatalog.PersonUpdate, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor"));
+-    options.AddPolicy(PermissionCatalog.PersonDelete, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin"));
+-    options.AddPolicy(PermissionCatalog.RelationshipCreate, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor"));
+-    options.AddPolicy(PermissionCatalog.RelationshipUpdate, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor"));
+-    options.AddPolicy(PermissionCatalog.RelationshipDelete, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin"));
+-    options.AddPolicy(PermissionCatalog.MediaView, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor", "Viewer", "Guest"));
+-    options.AddPolicy(PermissionCatalog.MediaUpload, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor"));
+-    options.AddPolicy(PermissionCatalog.MediaDelete, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor"));
+-    options.AddPolicy(PermissionCatalog.DocumentView, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor", "Viewer", "Guest"));
+-    options.AddPolicy(PermissionCatalog.DocumentUpload, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor"));
+-    options.AddPolicy(PermissionCatalog.FamilyTreeView, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor", "Viewer", "Guest"));
+-    options.AddPolicy(PermissionCatalog.FamilyTreeEdit, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor", "Contributor"));
+-    options.AddPolicy(PermissionCatalog.MemberInvite, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin", "Editor"));
+-    options.AddPolicy(PermissionCatalog.MemberRemove, policy => policy.RequireRole("FamilyOwner", "FamilyAdmin"));
++    // Family-level permissions are enforced by FamilyAccessFilter (per family, per request).
++    // The JWT carries platform roles only, so family role names must not be used in policies.
+ });
+ 
+ // API versioning
+@@ -260,9 +249,9 @@ A comprehensive RESTful API for managing family trees, including persons, relati
+ - **Family Tree Visualization**: Generate hierarchical family tree structures
+ 
+ ## Authorization Roles
+-- **Admin**: Full access to all endpoints
+-- **FamilyManager**: Can create/update families and persons
+-- **Viewer**: Read-only access
++- **Admin**: Platform administrator (administration and audit endpoints, access to every family)
++- **User**: Every registered user. Access to a family comes from ownership or a family share
++  (FamilyOwner, FamilyAdmin, Editor, Contributor, Viewer, Guest), checked on every request
+ 
+ ## Getting Started
+ 1. Register a new user account via /api/v1/Auth/register
+@@ -323,10 +312,14 @@ var app = builder.Build();
+ var recurringJobManager = app.Services.GetRequiredService<IRecurringJobManager>();
+ recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("generate-thumbnails", jobs => jobs.GenerateThumbnails(), Cron.Hourly);
+ recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("birthday-notifications", jobs => jobs.SendBirthdayNotifications(), Cron.Hourly);
+-recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("anniversary-notifications", jobs => jobs.SendAnniversaryNotifications(CancellationToken.None), Cron.Daily);
++// Hourly so each family's local date is reached in its own time zone; the unique occurrence key prevents repeats.
++recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("anniversary-notifications", jobs => jobs.SendAnniversaryNotifications(CancellationToken.None), Cron.Hourly);
+ recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("rebuild-family-tree-cache", jobs => jobs.RebuildFamilyTreeCache(), Cron.Hourly);
+ 
+-// Configure the HTTP request pipeline - ALWAYS ENABLE SWAGGER
++// Swagger is for development only unless Swagger:Enabled is set explicitly.
++var swaggerEnabled = app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Swagger:Enabled");
++if (swaggerEnabled)
++{
+ app.UseSwagger();
+ app.UseSwaggerUI(c =>
+ {
+@@ -340,6 +333,7 @@ app.UseSwaggerUI(c =>
+     c.EnableFilter();
+     c.ShowExtensions();
+ });
++}
+ 
+ app.UseHttpsRedirection();
+ 
+@@ -359,13 +353,16 @@ app.UseAuthorization();
+ // Hangfire Dashboard with simple authorization
+ app.UseHangfireDashboard("/hangfire", new DashboardOptions
+ {
+-    Authorization = new[] { new HangfireAuthFilter() }
++    Authorization = new[] { new HangfireAuthorizationFilter() }
+ });
+ 
+ app.MapControllers();
+ app.MapHub<NotificationHub>("/hubs/notifications");
+ app.MapHealthChecks("/health");
+-app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
++if (swaggerEnabled)
++{
++    app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
++}
+ 
+ // Database Migration with Error Handling
+ using (var scope = app.Services.CreateScope())
+@@ -404,7 +401,8 @@ using (var scope = app.Services.CreateScope())
+ try
+ {
+     Log.Information("Starting Family Tree API at {Time}", DateTime.UtcNow);
+-    Log.Information("Swagger UI available at: {Url}", app.Environment.IsDevelopment() ? "https://localhost:5001" : "Application root URL");
++    if (swaggerEnabled)
++        Log.Information("Swagger UI is enabled at the application root.");
+     app.Run();
+ }
+ catch (Exception ex)
+@@ -415,23 +413,3 @@ finally
+ {
+     Log.CloseAndFlush();
+ }
+-
+-// Hangfire Authorization Filter
+-public class HangfireAuthFilter : IDashboardAuthorizationFilter
+-{
+-    public bool Authorize(DashboardContext context)
+-    {
+-        var httpContext = context.GetHttpContext();
+-
+-        // In development, allow all access
+-        // In production, require authentication
+-        var env = httpContext.RequestServices.GetRequiredService<IWebHostEnvironment>();
+-
+-        if (env.IsDevelopment())
+-        {
+-            return true;
+-        }
+-
+-        return httpContext.User.Identity?.IsAuthenticated == true;
+-    }
+-}
+\ No newline at end of file
+diff --git a/src/backend/FamilyTree.API/appsettings.Development.example.json b/src/backend/FamilyTree.API/appsettings.Development.example.json
+new file mode 100644
+index 0000000..689647f
+--- /dev/null
++++ b/src/backend/FamilyTree.API/appsettings.Development.example.json
+@@ -0,0 +1,6 @@
++{
++  "_comment": "Copy to appsettings.Development.json (ignored by git) or use 'dotnet user-secrets'. Never commit real values.",
++  "JwtSettings": {
++    "SecretKey": "replace-with-at-least-32-random-characters"
++  }
++}
+diff --git a/src/backend/FamilyTree.API/appsettings.json b/src/backend/FamilyTree.API/appsettings.json
+index fa037de..a529ed5 100644
+--- a/src/backend/FamilyTree.API/appsettings.json
++++ b/src/backend/FamilyTree.API/appsettings.json
+@@ -4,7 +4,7 @@
+     "Redis": "localhost:6379"
+   },
+   "JwtSettings": {
+-    "SecretKey": "your-super-secret-key-change-this-in-production-to-something-secure-and-long",
++    "SecretKey": "",
+     "Issuer": "FamilyTree.API",
+     "Audience": "FamilyTree.Client",
+     "ExpiresMinutes": 15
+@@ -23,6 +23,9 @@
+     "Email": { "Enabled": false },
+     "Push": { "Enabled": false }
+   },
++  "Swagger": {
++    "Enabled": false
++  },
+   "Cors": {
+     "AllowedOrigins": [
+       "http://localhost:5173",
+diff --git a/src/backend/FamilyTree.Application/Handlers/Commands/AuthenticationHandlers.cs b/src/backend/FamilyTree.Application/Handlers/Commands/AuthenticationHandlers.cs
+index 12d0145..f1ae502 100644
+--- a/src/backend/FamilyTree.Application/Handlers/Commands/AuthenticationHandlers.cs
++++ b/src/backend/FamilyTree.Application/Handlers/Commands/AuthenticationHandlers.cs
+@@ -27,9 +27,10 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, U
+ 
+     public async Task<UserDto> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
+     {
++        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
+         var exists = await _unitOfWork.Repository<User>()
+             .GetQueryable()
+-            .AnyAsync(x => x.Email == request.Email, cancellationToken);
++            .AnyAsync(x => x.Email == normalizedEmail, cancellationToken);
+ 
+         if (exists)
+         {
+@@ -39,7 +40,7 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, U
+         var user = new User
+         {
+             Id = Guid.NewGuid(),
+-            Email = request.Email.Trim().ToLowerInvariant(),
++            Email = normalizedEmail,
+             PasswordHash = _passwordHasher.HashPassword(request.Password),
+             FirstName = request.FirstName.Trim(),
+             LastName = request.LastName.Trim(),
+diff --git a/src/backend/FamilyTree.Application/Validators/CommandValidators.cs b/src/backend/FamilyTree.Application/Validators/CommandValidators.cs
+index 78459f0..4a30454 100644
+--- a/src/backend/FamilyTree.Application/Validators/CommandValidators.cs
++++ b/src/backend/FamilyTree.Application/Validators/CommandValidators.cs
+@@ -1,3 +1,4 @@
++using System.Text;
+ using FluentValidation;
+ using FamilyTree.Application.Commands;
+ using FamilyTree.Application.Rules;
+@@ -352,6 +353,32 @@ public class CreateAddressCommandValidator : AbstractValidator<CreateAddressComm
+     }
+ }
+ 
++public static class PasswordPolicy
++{
++    public const int MinimumLength = 12;
++
++    // BCrypt only uses the first 72 bytes, so longer passwords are rejected, never truncated.
++    public const int MaximumBytes = 72;
++
++    // Common passwords that are long enough to pass the length rule.
++    private static readonly HashSet<string> CommonPasswords = new(StringComparer.OrdinalIgnoreCase)
++    {
++        "password1234", "password12345", "password123456", "passwordpassword", "passw0rd1234",
++        "123456789012", "1234567890123", "12345678901234", "111111111111", "000000000000",
++        "qwertyuiop12", "qwertyuiopas", "qwertyuiop123", "asdfghjkl123", "1q2w3e4r5t6y",
++        "iloveyou1234", "welcome12345", "letmein12345", "administrator", "adminadmin123",
++        "changeme1234", "familytree123", "familytree1234", "abcdefghijkl", "abc123abc123"
++    };
++
++    public static bool IsCommon(string? password)
++    {
++        if (string.IsNullOrEmpty(password))
++            return false;
++        var trimmed = password.Trim();
++        return CommonPasswords.Contains(trimmed) || trimmed.Distinct().Count() <= 2;
++    }
++}
++
+ public class RegisterUserCommandValidator : AbstractValidator<RegisterUserCommand>
+ {
+     public RegisterUserCommandValidator()
+@@ -361,10 +388,19 @@ public class RegisterUserCommandValidator : AbstractValidator<RegisterUserComman
+             .EmailAddress().WithMessage("Email must be a valid email address");
+ 
+         RuleFor(x => x.Password)
++            .Cascade(CascadeMode.Stop)
+             .NotEmpty().WithMessage("Password is required")
+-            .MinimumLength(8).WithMessage("Password must be at least 8 characters")
+-            .Matches(@"[A-Z]").WithMessage("Password must contain at least one uppercase letter")
+-            .Matches(@"[0-9]").WithMessage("Password must contain at least one digit");
++            .MinimumLength(PasswordPolicy.MinimumLength)
++                .WithMessage($"Password must be at least {PasswordPolicy.MinimumLength} characters")
++            .Must(password => Encoding.UTF8.GetByteCount(password) <= PasswordPolicy.MaximumBytes)
++                .WithMessage($"Password must be at most {PasswordPolicy.MaximumBytes} bytes long")
++            .Must(password => !PasswordPolicy.IsCommon(password))
++                .WithMessage("Password is too common. Choose a longer, less predictable password");
++
++        RuleFor(x => x)
++            .Must(command => !string.Equals(command.Password?.Trim(), command.Email?.Trim(), StringComparison.OrdinalIgnoreCase))
++            .WithName("Password")
++            .WithMessage("Password must not be the same as the email address");
+ 
+         RuleFor(x => x.FirstName)
+             .NotEmpty().WithMessage("First name is required");
+diff --git a/src/backend/FamilyTree.Infrastructure/Services/FamilyBackgroundJobs.cs b/src/backend/FamilyTree.Infrastructure/Services/FamilyBackgroundJobs.cs
+index 52c6736..a3abeaa 100644
+--- a/src/backend/FamilyTree.Infrastructure/Services/FamilyBackgroundJobs.cs
++++ b/src/backend/FamilyTree.Infrastructure/Services/FamilyBackgroundJobs.cs
+@@ -65,7 +65,7 @@ public sealed class FamilyBackgroundJobs
+ 
+         foreach (var family in families)
+         {
+-            var timeZone = TimeZoneInfo.FindSystemTimeZoneById(family.TimeZoneId);
++            var timeZone = ResolveTimeZone(family.TimeZoneId);
+             var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, timeZone).DateTime);
+             var observeLeapDayBirthday = localDate.Month == 2 &&
+                                          localDate.Day == 28 &&
+@@ -172,6 +172,22 @@ public sealed class FamilyBackgroundJobs
+         _logger.LogInformation("SendBirthdayNotifications found {BirthdayCount} birthdays for {Date}.", birthdayCount, now.UtcDateTime);
+     }
+ 
++    // A bad or unknown time zone ID must not stop reminders for every other family.
++    private TimeZoneInfo ResolveTimeZone(string? timeZoneId)
++    {
++        if (string.IsNullOrWhiteSpace(timeZoneId))
++            return TimeZoneInfo.Utc;
++        try
++        {
++            return TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
++        }
++        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
++        {
++            _logger.LogWarning("Unknown family time zone '{TimeZoneId}'; using UTC.", timeZoneId);
++            return TimeZoneInfo.Utc;
++        }
++    }
++
+     private static bool CanSeeBirthday(PersonVisibility visibility, FamilyAccessLevel accessLevel) =>
+         visibility switch
+         {
+@@ -194,7 +210,7 @@ public sealed class FamilyBackgroundJobs
+ 
+         foreach (var family in families)
+         {
+-            var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(family.TimeZoneId)).DateTime);
++            var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, ResolveTimeZone(family.TimeZoneId)).DateTime);
+             var observeLeapDayAnniversary = localDate.Month == 2 &&
+                                             localDate.Day == 28 &&
+                                             !DateTime.IsLeapYear(localDate.Year);
+diff --git a/src/backend/FamilyTree.Tests/CommandValidatorTests.cs b/src/backend/FamilyTree.Tests/CommandValidatorTests.cs
+index 88bb33f..d538250 100644
+--- a/src/backend/FamilyTree.Tests/CommandValidatorTests.cs
++++ b/src/backend/FamilyTree.Tests/CommandValidatorTests.cs
+@@ -60,4 +60,55 @@ public class CommandValidatorTests
+ 
+         validator.Validate(command).IsValid.Should().BeFalse();
+     }
++
++    [Theory]
++    [InlineData("Short1", false)]
++    [InlineData("elevenchars", false)]
++    [InlineData("twelve-chars", true)]
++    [InlineData("a long passphrase without digits", true)]
++    [InlineData("password12345", false)]
++    [InlineData("aaaaaaaaaaaaaaaa", false)]
++    public void RegisterUserValidator_ShouldApplyPasswordPolicy(string password, bool expectedValid)
++    {
++        var validator = new RegisterUserCommandValidator();
++        var command = new RegisterUserCommand
++        {
++            Email = "person@example.com",
++            Password = password,
++            FirstName = "Test",
++            LastName = "User"
++        };
++
++        validator.Validate(command).IsValid.Should().Be(expectedValid);
++    }
++
++    [Fact]
++    public void RegisterUserValidator_ShouldRejectPasswordLongerThan72Bytes()
++    {
++        var validator = new RegisterUserCommandValidator();
++        var command = new RegisterUserCommand
++        {
++            Email = "person@example.com",
++            Password = new string('x', 36) + new string('y', 37),
++            FirstName = "Test",
++            LastName = "User"
++        };
++
++        validator.Validate(command).IsValid.Should().BeFalse();
++    }
++
++    [Fact]
++    public void RegisterUserValidator_ShouldRejectPasswordEqualToEmail()
++    {
++        var validator = new RegisterUserCommandValidator();
++        var command = new RegisterUserCommand
++        {
++            Email = "someone.long@example.com",
++            Password = "someone.long@example.com",
++            FirstName = "Test",
++            LastName = "User"
++        };
++
++        validator.Validate(command).IsValid.Should().BeFalse();
++    }
+ }
+diff --git a/src/frontend/family-tree-ui/src/App.tsx b/src/frontend/family-tree-ui/src/App.tsx
+index c39495e..1e4a567 100644
+--- a/src/frontend/family-tree-ui/src/App.tsx
++++ b/src/frontend/family-tree-ui/src/App.tsx
+@@ -1,4 +1,4 @@
+-import { AppBar, Box, Button, Container, Menu, MenuItem, Select, Stack, Toolbar, Typography } from '@mui/material';
++import { AppBar, Box, Button, CircularProgress, Container, Menu, MenuItem, Select, Stack, Toolbar, Typography } from '@mui/material';
+ import type { SelectChangeEvent } from '@mui/material';
+ import { useEffect, useMemo, useState } from 'react';
+ import { useDispatch, useSelector } from 'react-redux';
+@@ -23,7 +23,7 @@ import NotificationsPage from './pages/NotificationsPage';
+ import DocumentManagementPage from './pages/DocumentManagementPage';
+ import GenerationManagementPage from './pages/GenerationManagementPage';
+ import AdministrationPage from './pages/AdministrationPage';
+-import { logout } from './store/authSlice';
++import { logout, restoreSession } from './store/authSlice';
+ import { AppDispatch, RootState } from './store/store';
+ 
+ export type LanguageCode = 'en' | 'ta' | 'hi';
+@@ -77,7 +77,12 @@ const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
+ 
+ export default function App() {
+   const dispatch = useDispatch<AppDispatch>();
+-  const { token, email } = useSelector((state: RootState) => state.auth);
++  const { token, email, initialized } = useSelector((state: RootState) => state.auth);
++
++  useEffect(() => {
++    // The access token is kept in memory only; restore it from the refresh cookie after a reload.
++    void dispatch(restoreSession());
++  }, [dispatch]);
+   const [language, setLanguage] = useState<LanguageCode>(() => {
+     const saved = localStorage.getItem(languageStorageKey);
+     if (saved === 'ta' || saved === 'hi' || saved === 'en') {
+@@ -191,6 +196,11 @@ export default function App() {
+         </Toolbar>
+       </AppBar>
+       <Container sx={{ py: 4 }} className="page-enter">
++        {!initialized ? (
++          <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
++            <CircularProgress aria-label="Restoring your session" />
++          </Box>
++        ) : (
+         <Routes>
+           <Route path="/" element={<Navigate to="/dashboard" replace />} />
+           <Route path="/login" element={<LoginPage />} />
+@@ -214,6 +224,7 @@ export default function App() {
+           <Route path="/generations" element={<GenerationManagementPage />} />
+           <Route path="/administration" element={<AdministrationPage />} />
+         </Routes>
++        )}
+       </Container>
+     </Box>
+   );
+diff --git a/src/frontend/family-tree-ui/src/pages/FamilyTreePage.tsx b/src/frontend/family-tree-ui/src/pages/FamilyTreePage.tsx
+index c1fe709..012df41 100644
+--- a/src/frontend/family-tree-ui/src/pages/FamilyTreePage.tsx
++++ b/src/frontend/family-tree-ui/src/pages/FamilyTreePage.tsx
+@@ -8,6 +8,7 @@ import { Background, Controls, Handle, MiniMap, Position, ReactFlow, type Edge,
+ import '@xyflow/react/dist/style.css';
+ import PageCard from '../components/PageCard';
+ import { apiClient } from '../services/apiClient';
++import { getAccessToken } from '../services/tokenStore';
+ 
+ type PersonAttributes = {
+   personId: string;
+@@ -1034,7 +1035,7 @@ export default function FamilyTreePage() {
+     const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'https://localhost:56082/api/v1.0';
+     const hubUrl = `${apiBaseUrl.replace(/\/api\/v\d+\.\d+$/, '')}/hubs/notifications`;
+     const connection = new HubConnectionBuilder()
+-      .withUrl(hubUrl, { accessTokenFactory: () => localStorage.getItem('family-tree-token') ?? '' })
++      .withUrl(hubUrl, { accessTokenFactory: () => getAccessToken() ?? '' })
+       .withAutomaticReconnect()
+       .configureLogging(LogLevel.Warning)
+       .build();
+diff --git a/src/frontend/family-tree-ui/src/pages/LoginPage.tsx b/src/frontend/family-tree-ui/src/pages/LoginPage.tsx
+index 689230e..b52722d 100644
+--- a/src/frontend/family-tree-ui/src/pages/LoginPage.tsx
++++ b/src/frontend/family-tree-ui/src/pages/LoginPage.tsx
+@@ -9,8 +9,8 @@ import { login } from '../store/authSlice';
+ export default function LoginPage() {
+   const dispatch = useDispatch<AppDispatch>();
+   const navigate = useNavigate();
+-  const [email, setEmail] = useState('admin@familytree.local');
+-  const [password, setPassword] = useState('Admin@123');
++  const [email, setEmail] = useState('');
++  const [password, setPassword] = useState('');
+   const [error, setError] = useState<string | null>(null);
+   const [isSubmitting, setIsSubmitting] = useState(false);
+ 
+diff --git a/src/frontend/family-tree-ui/src/services/apiClient.ts b/src/frontend/family-tree-ui/src/services/apiClient.ts
+index 713b2c8..d26e97c 100644
+--- a/src/frontend/family-tree-ui/src/services/apiClient.ts
++++ b/src/frontend/family-tree-ui/src/services/apiClient.ts
+@@ -1,9 +1,19 @@
+ import axios, { type InternalAxiosRequestConfig } from 'axios';
++import { getAccessToken, setAccessToken } from './tokenStore';
+ 
+ type RetryableRequestConfig = InternalAxiosRequestConfig & { _retry?: boolean };
+-type RefreshApiResponse = { token?: string; Token?: string };
++type RefreshApiResponse = {
++  token?: string;
++  Token?: string;
++  email?: string;
++  Email?: string;
++  userId?: string;
++  UserId?: string;
++};
++
++export type RefreshedSession = { token: string; email: string | null; userId: string | null };
+ 
+-let refreshInFlight: Promise<string> | null = null;
++let refreshInFlight: Promise<RefreshedSession> | null = null;
+ 
+ export const getApiErrorMessage = (error: any): string => {
+   const data = error?.response?.data;
+@@ -42,9 +52,33 @@ export const apiClient = axios.create({
+   withCredentials: true
+ });
+ 
++// One shared refresh request: the refresh token rotates on every use, so two parallel
++// calls would look like token reuse and revoke the whole session.
++export const refreshSession = (): Promise<RefreshedSession> => {
++  refreshInFlight ??= axios.post<RefreshApiResponse>(
++    `${apiClient.defaults.baseURL}/Auth/refresh`,
++    undefined,
++    { withCredentials: true, timeout: apiClient.defaults.timeout }
++  ).then((response) => {
++    const token = response.data.token ?? response.data.Token;
++    if (!token) {
++      throw new Error('Refresh response did not include an access token.');
++    }
++    setAccessToken(token);
++    return {
++      token,
++      email: response.data.email ?? response.data.Email ?? null,
++      userId: response.data.userId ?? response.data.UserId ?? null
++    };
++  }).finally(() => {
++    refreshInFlight = null;
++  });
++  return refreshInFlight;
++};
++
+ apiClient.interceptors.request.use((config) => {
+-  const token = localStorage.getItem('family-tree-token');
+-  if (token && token !== 'undefined' && token !== 'null') {
++  const token = getAccessToken();
++  if (token) {
+     config.headers.Authorization = `Bearer ${token}`;
+   }
+   return config;
+@@ -63,37 +97,18 @@ apiClient.interceptors.response.use(
+     if (error.response?.status === 401 && request && !request._retry && !isAuthRequest) {
+       request._retry = true;
+       try {
+-        refreshInFlight ??= axios.post<RefreshApiResponse>(
+-          `${apiClient.defaults.baseURL}/Auth/refresh`,
+-          undefined,
+-          { withCredentials: true, timeout: apiClient.defaults.timeout }
+-        ).then((response) => {
+-          const token = response.data.token ?? response.data.Token;
+-          if (!token) {
+-            throw new Error('Refresh response did not include an access token.');
+-          }
+-          localStorage.setItem('family-tree-token', token);
+-          return token;
+-        }).finally(() => {
+-          refreshInFlight = null;
+-        });
+-
+-        const token = await refreshInFlight;
++        const { token } = await refreshSession();
+         request.headers.Authorization = `Bearer ${token}`;
+         return apiClient(request);
+       } catch (refreshError) {
+-        localStorage.removeItem('family-tree-token');
+-        localStorage.removeItem('family-tree-email');
+-        localStorage.removeItem('family-tree-user-id');
++        setAccessToken(null);
+         if (window.location.pathname !== '/login') {
+           window.location.assign('/login');
+         }
+         return Promise.reject(refreshError);
+       }
+     } else if (error.response?.status === 401) {
+-      localStorage.removeItem('family-tree-token');
+-      localStorage.removeItem('family-tree-email');
+-      localStorage.removeItem('family-tree-user-id');
++      setAccessToken(null);
+       if (window.location.pathname !== '/login') {
+         window.location.assign('/login');
+       }
+diff --git a/src/frontend/family-tree-ui/src/services/tokenStore.ts b/src/frontend/family-tree-ui/src/services/tokenStore.ts
+new file mode 100644
+index 0000000..1ccac74
+--- /dev/null
++++ b/src/frontend/family-tree-ui/src/services/tokenStore.ts
+@@ -0,0 +1,21 @@
++// The access token lives only in memory, so a script injected into the page cannot
++// read it from browser storage. After a reload the session is restored through the
++// HttpOnly refresh cookie (see restoreSession in store/authSlice.ts).
++let accessToken: string | null = null;
++
++export const getAccessToken = (): string | null => accessToken;
++
++export const setAccessToken = (token: string | null): void => {
++  accessToken = token && token !== 'undefined' && token !== 'null' ? token : null;
++};
++
++// Older versions stored the token and profile in localStorage. Remove those leftovers.
++export const clearLegacyStoredAuth = (): void => {
++  try {
++    localStorage.removeItem('family-tree-token');
++    localStorage.removeItem('family-tree-email');
++    localStorage.removeItem('family-tree-user-id');
++  } catch {
++    // Storage can be unavailable (private mode); nothing to clean up then.
++  }
++};
+diff --git a/src/frontend/family-tree-ui/src/store/authSlice.ts b/src/frontend/family-tree-ui/src/store/authSlice.ts
+index 397faef..6bc86aa 100644
+--- a/src/frontend/family-tree-ui/src/store/authSlice.ts
++++ b/src/frontend/family-tree-ui/src/store/authSlice.ts
+@@ -1,5 +1,6 @@
+ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+-import { apiClient } from '../services/apiClient';
++import { apiClient, refreshSession } from '../services/apiClient';
++import { clearLegacyStoredAuth, setAccessToken } from '../services/tokenStore';
+ 
+ type LoginApiResponse = {
+   userId?: string;
+@@ -15,39 +16,19 @@ type AuthState = {
+   email: string | null;
+   userId: string | null;
+   status: 'idle' | 'loading' | 'failed';
++  // False until the first attempt to restore the session from the refresh cookie ends.
++  initialized: boolean;
+ };
+ 
+-const storedToken = localStorage.getItem('family-tree-token');
+-const sanitizedToken = storedToken && storedToken !== 'undefined' && storedToken !== 'null'
+-  ? storedToken
+-  : null;
+-
+-const storedEmail = localStorage.getItem('family-tree-email');
+-const sanitizedEmail = storedEmail && storedEmail !== 'undefined' && storedEmail !== 'null'
+-  ? storedEmail
+-  : null;
+-const storedUserId = localStorage.getItem('family-tree-user-id');
+-const sanitizedUserId = storedUserId && storedUserId !== 'undefined' && storedUserId !== 'null'
+-  ? storedUserId
+-  : null;
+-
+-if (!sanitizedToken) {
+-  localStorage.removeItem('family-tree-token');
+-}
+-
+-if (!sanitizedEmail) {
+-  localStorage.removeItem('family-tree-email');
+-}
+-
+-if (!sanitizedUserId) {
+-  localStorage.removeItem('family-tree-user-id');
+-}
++// Remove tokens that older versions left in localStorage.
++clearLegacyStoredAuth();
+ 
+ const initialState: AuthState = {
+-  token: sanitizedToken,
+-  email: sanitizedEmail,
+-  userId: sanitizedUserId,
+-  status: 'idle'
++  token: null,
++  email: null,
++  userId: null,
++  status: 'idle',
++  initialized: false
+ };
+ 
+ export const login = createAsyncThunk('auth/login', async (payload: { email: string; password: string }) => {
+@@ -60,20 +41,27 @@ export const login = createAsyncThunk('auth/login', async (payload: { email: str
+     throw new Error('Login response did not include a token.');
+   }
+ 
++  setAccessToken(token);
+   return { token, email, userId };
+ });
+ 
++// Called once when the app starts: the access token is not stored in the browser,
++// so a page reload asks the API for a new one using the HttpOnly refresh cookie.
++export const restoreSession = createAsyncThunk('auth/restoreSession', async () => refreshSession());
++
+ export const logout = createAsyncThunk('auth/logout', async () => {
+-  await apiClient.post('/Auth/logout');
++  try {
++    await apiClient.post('/Auth/logout');
++  } finally {
++    setAccessToken(null);
++  }
+ });
+ 
+-const clearStoredAuth = (state: AuthState) => {
++const clearAuth = (state: AuthState) => {
+   state.token = null;
+   state.email = null;
+   state.userId = null;
+-  localStorage.removeItem('family-tree-token');
+-  localStorage.removeItem('family-tree-email');
+-  localStorage.removeItem('family-tree-user-id');
++  state.status = 'idle';
+ };
+ 
+ const authSlice = createSlice({
+@@ -87,23 +75,29 @@ const authSlice = createSlice({
+       })
+       .addCase(login.fulfilled, (state, action) => {
+         state.status = 'idle';
++        state.initialized = true;
+         state.token = action.payload.token;
+         state.email = action.payload.email;
+         state.userId = action.payload.userId;
+-        localStorage.setItem('family-tree-token', action.payload.token);
+-        localStorage.setItem('family-tree-email', action.payload.email);
+-        if (action.payload.userId) {
+-          localStorage.setItem('family-tree-user-id', action.payload.userId);
+-        }
+       })
+       .addCase(login.rejected, (state) => {
+         state.status = 'failed';
+       })
++      .addCase(restoreSession.fulfilled, (state, action) => {
++        state.initialized = true;
++        state.token = action.payload.token;
++        state.email = action.payload.email;
++        state.userId = action.payload.userId;
++      })
++      .addCase(restoreSession.rejected, (state) => {
++        state.initialized = true;
++        clearAuth(state);
++      })
+       .addCase(logout.fulfilled, (state) => {
+-        clearStoredAuth(state);
++        clearAuth(state);
+       })
+       .addCase(logout.rejected, (state) => {
+-        clearStoredAuth(state);
++        clearAuth(state);
+       });
+   }
+ });
