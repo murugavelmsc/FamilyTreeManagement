@@ -19,6 +19,7 @@ public class User : BaseEntity
     public bool PushNotificationsEnabled { get; set; } = true;
     public bool BirthdayRemindersEnabled { get; set; } = true;
     public bool AnniversaryRemindersEnabled { get; set; } = true;
+    public string PreferredLanguage { get; set; } = "en";
 
     // Navigation property
     public ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
