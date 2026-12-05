@@ -93,18 +93,18 @@ export default function NotificationsPage() {
     <PageCard title={t("Notifications")}>
       <Stack spacing={3}>
         <Stack spacing={1.5} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
-          <Typography variant="h6">Notification preferences</Typography>
+          <Typography variant="h6">{t("Notification preferences")}</Typography>
           {preferences ? (
             <>
-              <FormControlLabel control={<Switch checked={preferences.emailNotificationsEnabled} onChange={(event) => setPreferences({ ...preferences, emailNotificationsEnabled: event.target.checked })} />} label="Email notifications" />
-              <FormControlLabel control={<Switch checked={preferences.pushNotificationsEnabled} onChange={(event) => setPreferences({ ...preferences, pushNotificationsEnabled: event.target.checked })} />} label="Realtime notifications" />
-              <FormControlLabel control={<Switch checked={preferences.birthdayRemindersEnabled} onChange={(event) => setPreferences({ ...preferences, birthdayRemindersEnabled: event.target.checked })} />} label="Birthday reminders" />
-              <FormControlLabel control={<Switch checked={preferences.anniversaryRemindersEnabled} onChange={(event) => setPreferences({ ...preferences, anniversaryRemindersEnabled: event.target.checked })} />} label="Anniversary reminders" />
+              <FormControlLabel control={<Switch checked={preferences.emailNotificationsEnabled} onChange={(event) => setPreferences({ ...preferences, emailNotificationsEnabled: event.target.checked })} />} label={t("Email notifications")} />
+              <FormControlLabel control={<Switch checked={preferences.pushNotificationsEnabled} onChange={(event) => setPreferences({ ...preferences, pushNotificationsEnabled: event.target.checked })} />} label={t("Realtime notifications")} />
+              <FormControlLabel control={<Switch checked={preferences.birthdayRemindersEnabled} onChange={(event) => setPreferences({ ...preferences, birthdayRemindersEnabled: event.target.checked })} />} label={t("Birthday reminders")} />
+              <FormControlLabel control={<Switch checked={preferences.anniversaryRemindersEnabled} onChange={(event) => setPreferences({ ...preferences, anniversaryRemindersEnabled: event.target.checked })} />} label={t("Anniversary reminders")} />
               <Button variant="contained" onClick={() => void savePreferences()} disabled={savingPreferences}>
                 {savingPreferences ? <CircularProgress size={20} /> : 'Save preferences'}
               </Button>
             </>
-          ) : <Typography variant="body2" color="text.secondary">Loading preferences…</Typography>}
+          ) : <Typography variant="body2" color="text.secondary">{t("Loading preferences…")}</Typography>}
           {preferencesMessage && <Alert severity={preferencesMessage.includes('saved') ? 'success' : 'error'}>{preferencesMessage}</Alert>}
         </Stack>
         {message && <Alert severity="error">{message}</Alert>}
@@ -119,11 +119,11 @@ export default function NotificationsPage() {
               <Typography variant="body2" color="text.secondary">{notification.message}</Typography>
               <Typography variant="caption">{new Date(notification.notificationDate).toLocaleString()}</Typography>
             </Stack>
-            {!notification.isRead && <Button variant="outlined" onClick={() => void markRead(notification.id)}>Mark read</Button>}
-            <Button color="error" onClick={() => void remove(notification.id)}>Delete</Button>
+            {!notification.isRead && <Button variant="outlined" onClick={() => void markRead(notification.id)}>{t("Mark read")}</Button>}
+            <Button color="error" onClick={() => void remove(notification.id)}>{t("Delete")}</Button>
           </Stack>
         ))}
-        {!message && notifications.length === 0 && <Typography color="text.secondary">No notifications.</Typography>}
+        {!message && notifications.length === 0 && <Typography color="text.secondary">{t("No notifications.")}</Typography>}
       </Stack>
     </PageCard>
   );
