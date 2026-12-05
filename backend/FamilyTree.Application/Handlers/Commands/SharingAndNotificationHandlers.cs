@@ -87,6 +87,13 @@ public class ShareFamilyCommandHandler : IRequestHandler<ShareFamilyCommand, Fam
 
     public async Task<FamilySharingDto> Handle(ShareFamilyCommand request, CancellationToken cancellationToken)
     {
+        if (request.ExpiryDate.HasValue && request.ExpiryDate.Value <= DateTime.UtcNow)
+            throw new InvalidOperationException("Family access expiry must be in the future.");
+        if (await _unitOfWork.Repository<Family>().GetByIdAsync(request.FamilyId) == null)
+            throw new InvalidOperationException("The selected family was not found.");
+        if (await _unitOfWork.Repository<User>().GetByIdAsync(request.SharedWithUserId) == null)
+            throw new InvalidOperationException("The invited user was not found.");
+
         var existingSharing = await _unitOfWork.Repository<FamilySharing>().GetQueryable()
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(
@@ -152,6 +159,9 @@ public class UpdateFamilySharingCommandHandler : IRequestHandler<UpdateFamilySha
 
     public async Task<FamilySharingDto> Handle(UpdateFamilySharingCommand request, CancellationToken cancellationToken)
     {
+        if (request.ExpiryDate.HasValue && request.ExpiryDate.Value <= DateTime.UtcNow)
+            throw new InvalidOperationException("Family access expiry must be in the future.");
+
         var sharing = await _unitOfWork.Repository<FamilySharing>().GetByIdAsync(request.Id);
         if (sharing == null)
             throw new Exception($"FamilySharing with ID {request.Id} not found");

@@ -113,6 +113,59 @@ public class RemainingSystemFixTests
     }
 
     [Fact]
+    public async Task CreateMarriage_RejectsOverlappingMarriageWithDifferentFormerSpouse()
+    {
+        var options = new DbContextOptionsBuilder<FamilyTreeDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(warnings => warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning))
+            .Options;
+
+        await using var context = new FamilyTreeDbContext(options);
+        using var unitOfWork = new UnitOfWork(context);
+        var family = NewFamily("Marriage overlap");
+        var person = NewPerson("Person", family.Id);
+        var formerSpouse = NewPerson("Former", family.Id);
+        var proposedSpouse = NewPerson("Proposed", family.Id);
+        context.Families.Add(family);
+        context.Persons.AddRange(person, formerSpouse, proposedSpouse);
+        context.Marriages.Add(new Marriage
+        {
+            Id = Guid.NewGuid(),
+            FamilyId = family.Id,
+            Person1Id = person.Id,
+            Person2Id = formerSpouse.Id,
+            MarriageDate = new DateTime(2010, 5, 1),
+            EndDate = new DateTime(2020, 5, 1),
+            CreatedDate = DateTime.UtcNow
+        });
+        await context.SaveChangesAsync();
+
+        var handler = new CreateMarriageCommandHandler(unitOfWork, CreateMapper());
+        var overlapping = () => handler.Handle(new CreateMarriageCommand
+        {
+            FamilyId = family.Id,
+            Person1Id = person.Id,
+            Person2Id = proposedSpouse.Id,
+            MarriageDate = new DateTime(2018, 1, 1)
+        }, CancellationToken.None);
+
+        await overlapping.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("A participant already has a marriage during the requested date range.");
+
+        var invalidRange = () => handler.Handle(new CreateMarriageCommand
+        {
+            FamilyId = family.Id,
+            Person1Id = person.Id,
+            Person2Id = proposedSpouse.Id,
+            MarriageDate = new DateTime(2021, 1, 1),
+            EndDate = new DateTime(2020, 1, 1)
+        }, CancellationToken.None);
+
+        await invalidRange.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("Marriage end date cannot be earlier than the marriage date.");
+    }
+
+    [Fact]
     public async Task CreateLocation_AssignsOwningFamilyAndRejectsUnrelatedPerson()
     {
         var options = new DbContextOptionsBuilder<FamilyTreeDbContext>()
