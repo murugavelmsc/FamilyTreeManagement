@@ -29,7 +29,7 @@ export default function GenerationManagementPage() {
   }, []);
 
   const load = async () => {
-    if (!personId) { setMessage('Select a person.'); return; }
+    if (!personId) { setMessage(t("Select a person.")); return; }
     setIsLoadingGenerations(true);
     try {
       const endpoint = direction === 'ancestors'
