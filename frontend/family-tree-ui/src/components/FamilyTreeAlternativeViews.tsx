@@ -1,7 +1,7 @@
 import { Avatar, Box, Paper, Stack, Typography } from '@mui/material';
 import type { Node } from '@xyflow/react';
 
-export type FamilyTreeDisplayMode = 'tree' | 'radial' | 'generations' | 'list';
+export type FamilyTreeDisplayMode = 'horizontal' | 'wide' | 'radial' | 'generations' | 'list';
 
 type PersonNodeData = {
   label?: string;
@@ -14,7 +14,7 @@ type PersonNodeData = {
 };
 
 type Props = {
-  mode: Exclude<FamilyTreeDisplayMode, 'tree'>;
+  mode: Exclude<FamilyTreeDisplayMode, 'horizontal' | 'wide'>;
   nodes: Node[];
   selectedPersonId?: string;
   onSelect: (personId: string) => void;
