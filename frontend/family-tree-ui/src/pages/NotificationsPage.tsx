@@ -34,7 +34,7 @@ export default function NotificationsPage() {
 
   const load = async () => {
     if (!userId) {
-      setMessage('Log in again to load notifications.');
+      setMessage(t("Log in again to load notifications."));
       setIsLoading(false);
       return;
     }
