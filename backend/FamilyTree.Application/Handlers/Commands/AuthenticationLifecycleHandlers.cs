@@ -81,11 +81,16 @@ public sealed class RequestPasswordResetCommandHandler : IRequestHandler<Request
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IEmailSender _emailSender;
+    private readonly ILogger<RequestPasswordResetCommandHandler>? _logger;
 
-    public RequestPasswordResetCommandHandler(IUnitOfWork unitOfWork, IEmailSender emailSender)
+    public RequestPasswordResetCommandHandler(
+        IUnitOfWork unitOfWork,
+        IEmailSender emailSender,
+        ILogger<RequestPasswordResetCommandHandler>? logger = null)
     {
         _unitOfWork = unitOfWork;
         _emailSender = emailSender;
+        _logger = logger;
     }
 
     public async Task<bool> Handle(RequestPasswordResetCommand request, CancellationToken cancellationToken)
@@ -102,8 +107,15 @@ public sealed class RequestPasswordResetCommandHandler : IRequestHandler<Request
         await _unitOfWork.Repository<User>().UpdateAsync(user);
         await _unitOfWork.SaveChangesAsync();
 
-        await _emailSender.SendAsync(user.Email, "Reset your Family Tree password",
-            $"Use this one-time token within 30 minutes to reset your password: {token}", cancellationToken);
+        try
+        {
+            await _emailSender.SendAsync(user.Email, "Reset your Family Tree password",
+                $"Use this one-time token within 30 minutes to reset your password: {token}", cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            _logger?.LogError(exception, "Password reset email delivery failed for user {UserId}.", user.Id);
+        }
         return true;
     }
 }
