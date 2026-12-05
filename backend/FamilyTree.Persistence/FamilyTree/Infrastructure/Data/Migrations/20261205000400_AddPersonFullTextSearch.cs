@@ -15,22 +15,29 @@ public sealed class AddPersonFullTextSearch : Migration
         migrationBuilder.Sql("""
             IF FULLTEXTSERVICEPROPERTY('IsFullTextInstalled') = 1
             BEGIN
-                IF NOT EXISTS (SELECT 1 FROM sys.fulltext_catalogs WHERE name = N'FamilyTreeSearchCatalog')
-                    CREATE FULLTEXT CATALOG [FamilyTreeSearchCatalog];
+                BEGIN TRY
+                    IF NOT EXISTS (SELECT 1 FROM sys.fulltext_catalogs WHERE name = N'FamilyTreeSearchCatalog')
+                        CREATE FULLTEXT CATALOG [FamilyTreeSearchCatalog];
 
-                IF NOT EXISTS (SELECT 1 FROM sys.fulltext_indexes WHERE object_id = OBJECT_ID(N'dbo.Persons'))
-                    CREATE FULLTEXT INDEX ON [dbo].[Persons]
-                    (
-                        [FirstName] LANGUAGE 1033,
-                        [MiddleName] LANGUAGE 1033,
-                        [LastName] LANGUAGE 1033,
-                        [Biography] LANGUAGE 1033,
-                        [Occupation] LANGUAGE 1033,
-                        [Education] LANGUAGE 1033
-                    )
-                    KEY INDEX [PK_Persons]
-                    ON [FamilyTreeSearchCatalog]
-                    WITH CHANGE_TRACKING AUTO;
+                    IF NOT EXISTS (SELECT 1 FROM sys.fulltext_indexes WHERE object_id = OBJECT_ID(N'dbo.Persons'))
+                        CREATE FULLTEXT INDEX ON [dbo].[Persons]
+                        (
+                            [FirstName] LANGUAGE 1033,
+                            [MiddleName] LANGUAGE 1033,
+                            [LastName] LANGUAGE 1033,
+                            [Biography] LANGUAGE 1033,
+                            [Occupation] LANGUAGE 1033,
+                            [Education] LANGUAGE 1033
+                        )
+                        KEY INDEX [PK_Persons]
+                        ON [FamilyTreeSearchCatalog]
+                        WITH CHANGE_TRACKING AUTO;
+                END TRY
+                BEGIN CATCH
+                    IF ERROR_MESSAGE() NOT LIKE N'%Full-Text Search is not installed%'
+                        THROW;
+                    PRINT N'SQL Server Full-Text Search is unavailable; using relational search instead.';
+                END CATCH
             END
             """);
     }
@@ -40,11 +47,17 @@ public sealed class AddPersonFullTextSearch : Migration
         migrationBuilder.Sql("""
             IF FULLTEXTSERVICEPROPERTY('IsFullTextInstalled') = 1
             BEGIN
-                IF EXISTS (SELECT 1 FROM sys.fulltext_indexes WHERE object_id = OBJECT_ID(N'dbo.Persons'))
-                    DROP FULLTEXT INDEX ON [dbo].[Persons];
+                BEGIN TRY
+                    IF EXISTS (SELECT 1 FROM sys.fulltext_indexes WHERE object_id = OBJECT_ID(N'dbo.Persons'))
+                        DROP FULLTEXT INDEX ON [dbo].[Persons];
 
-                IF EXISTS (SELECT 1 FROM sys.fulltext_catalogs WHERE name = N'FamilyTreeSearchCatalog')
-                    DROP FULLTEXT CATALOG [FamilyTreeSearchCatalog];
+                    IF EXISTS (SELECT 1 FROM sys.fulltext_catalogs WHERE name = N'FamilyTreeSearchCatalog')
+                        DROP FULLTEXT CATALOG [FamilyTreeSearchCatalog];
+                END TRY
+                BEGIN CATCH
+                    IF ERROR_MESSAGE() NOT LIKE N'%Full-Text Search is not installed%'
+                        THROW;
+                END CATCH
             END
             """);
     }
