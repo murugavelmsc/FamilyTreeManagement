@@ -31,6 +31,7 @@ public sealed class SqlServerMigrationIntegrationTests
         Assert.Contains(applied, migration => migration.Contains("AddAccountLockout", StringComparison.Ordinal));
         Assert.Contains(applied, migration => migration.Contains("AddEmailVerificationAndPasswordReset", StringComparison.Ordinal));
         Assert.Contains(applied, migration => migration.Contains("AddNotificationPreferences", StringComparison.Ordinal));
+        Assert.Contains(applied, migration => migration.Contains("AddPersonFullTextSearch", StringComparison.Ordinal));
 
         var columns = await context.Database.SqlQueryRaw<string>(
             "SELECT COLUMN_NAME AS Value FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'Users'")
