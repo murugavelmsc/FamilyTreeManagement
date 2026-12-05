@@ -108,6 +108,34 @@ public class ImportExportController : ControllerBase
             await AddNormalizedRelationship(familyId, fromId, toId, relationship.Type, cancellationToken);
         }
 
+        // GEDCOM FAM records carry marriage metadata separately from spouse links.
+        // Apply that metadata after links have been normalized into Marriage entities.
+        foreach (var sourceMarriage in imported.Marriages)
+        {
+            if (!idMap.TryGetValue(sourceMarriage.Person1Id, out var person1Id) ||
+                !idMap.TryGetValue(sourceMarriage.Person2Id, out var person2Id))
+                continue;
+
+            var marriage = await _dbContext.Marriages.FirstOrDefaultAsync(item =>
+                item.FamilyId == familyId &&
+                ((item.Person1Id == person1Id && item.Person2Id == person2Id) ||
+                 (item.Person1Id == person2Id && item.Person2Id == person1Id)), cancellationToken);
+            if (marriage == null)
+            {
+                marriage = new Marriage
+                {
+                    Id = Guid.NewGuid(),
+                    FamilyId = familyId,
+                    Person1Id = person1Id,
+                    Person2Id = person2Id,
+                    CreatedDate = DateTime.UtcNow
+                };
+                _dbContext.Marriages.Add(marriage);
+            }
+            marriage.MarriageDate = sourceMarriage.Date;
+            marriage.MarriagePlace = sourceMarriage.Place;
+        }
+
         await _dbContext.SaveChangesAsync(cancellationToken);
         await importTransaction.CommitAsync(cancellationToken);
         return Ok(new { importedPeople = imported.People.Count, importedRelationships = imported.Relationships.Count });
@@ -349,60 +377,100 @@ public class ImportExportController : ControllerBase
     {
         var model = new ExportModel();
         ExportPerson? current = null;
-        string? currentEvent = null;
         GedcomFamily? currentFamily = null;
         var families = new List<GedcomFamily>();
+        var currentEvent = string.Empty;
+
         foreach (var rawLine in content.Split('\n'))
         {
             var line = rawLine.TrimEnd('\r');
-            if (line.StartsWith("0 @") && line.EndsWith("@ INDI"))
+            if (line.StartsWith("0 @") && line.EndsWith("@ INDI", StringComparison.Ordinal))
             {
                 current = new ExportPerson { ExternalId = line[3..line.IndexOf("@ INDI", StringComparison.Ordinal)] };
                 model.People.Add(current);
-                currentEvent = null;
+                currentFamily = null;
+                currentEvent = string.Empty;
+                continue;
             }
-            else if (line.StartsWith("0 @") && line.EndsWith("@ FAM"))
+
+            if (line.StartsWith("0 @") && line.EndsWith("@ FAM", StringComparison.Ordinal))
             {
                 current = null;
+                currentEvent = string.Empty;
                 currentFamily = new GedcomFamily { ExternalId = line[3..line.IndexOf("@ FAM", StringComparison.Ordinal)] };
                 families.Add(currentFamily);
+                continue;
             }
-            else if (currentFamily != null && line.StartsWith("1 HUSB @")) currentFamily.Husband = ReadReference(line);
-            else if (currentFamily != null && line.StartsWith("1 WIFE @")) currentFamily.Wife = ReadReference(line);
-            else if (currentFamily != null && line.StartsWith("1 CHIL @")) currentFamily.Children.Add(ReadReference(line));
-            else if (current != null && line.StartsWith("1 NAME "))
+
+            if (line.StartsWith("0 ", StringComparison.Ordinal))
+            {
+                current = null;
+                currentFamily = null;
+                currentEvent = string.Empty;
+                continue;
+            }
+
+            if (currentFamily != null)
+            {
+                if (line.StartsWith("1 HUSB @", StringComparison.Ordinal)) currentFamily.Husband = ReadReference(line);
+                else if (line.StartsWith("1 WIFE @", StringComparison.Ordinal)) currentFamily.Wife = ReadReference(line);
+                else if (line.StartsWith("1 CHIL @", StringComparison.Ordinal)) currentFamily.Children.Add(ReadReference(line));
+                else if (line.StartsWith("1 MARR", StringComparison.Ordinal)) currentEvent = "marriage";
+                else if (line.StartsWith("2 DATE ", StringComparison.Ordinal) && currentEvent == "marriage")
+                    currentFamily.MarriageDate = ParseGedcomDate(line[7..]);
+                else if (line.StartsWith("2 PLAC ", StringComparison.Ordinal) && currentEvent == "marriage")
+                    currentFamily.MarriagePlace = line[7..].Trim();
+                continue;
+            }
+
+            if (current == null) continue;
+            if (line.StartsWith("1 NAME ", StringComparison.Ordinal))
             {
                 var name = line[7..].Replace("/", " ").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 current.FirstName = name.ElementAtOrDefault(0) ?? "Imported";
                 current.LastName = name.Length > 1 ? name[^1] : "Person";
                 current.MiddleName = name.Length > 2 ? string.Join(' ', name.Skip(1).SkipLast(1)) : null;
             }
-            else if (current != null && line.StartsWith("1 SEX "))
-                current.Gender = line[6..] == "F" ? Gender.Female : line[6..] == "M" ? Gender.Male : Gender.Other;
-            else if (current != null && line.StartsWith("1 BIRT")) currentEvent = "birth";
-            else if (current != null && line.StartsWith("1 DEAT")) currentEvent = "death";
-            else if (current != null && line.StartsWith("2 DATE "))
+            else if (line.StartsWith("1 SEX ", StringComparison.Ordinal))
+                current.Gender = line[6..].Trim().Equals("F", StringComparison.OrdinalIgnoreCase) ? Gender.Female :
+                    line[6..].Trim().Equals("M", StringComparison.OrdinalIgnoreCase) ? Gender.Male : Gender.Other;
+            else if (line.StartsWith("1 BIRT", StringComparison.Ordinal)) currentEvent = "birth";
+            else if (line.StartsWith("1 DEAT", StringComparison.Ordinal)) currentEvent = "death";
+            else if (line.StartsWith("2 DATE ", StringComparison.Ordinal))
             {
                 var date = ParseGedcomDate(line[7..]);
                 if (currentEvent == "birth") current.DateOfBirth = date;
                 if (currentEvent == "death") current.DateOfDeath = date;
             }
         }
+
+        var personIds = model.People.Select(person => person.ExternalId).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var family in families)
         {
-            if (!string.IsNullOrWhiteSpace(family.Husband) && !string.IsNullOrWhiteSpace(family.Wife))
+            var hasHusband = !string.IsNullOrWhiteSpace(family.Husband) && personIds.Contains(family.Husband);
+            var hasWife = !string.IsNullOrWhiteSpace(family.Wife) && personIds.Contains(family.Wife);
+            if (hasHusband && hasWife)
             {
-                model.Relationships.Add(new ExportRelationship { From = family.Husband, To = family.Wife, Type = RelationshipType.Spouse });
-                model.Relationships.Add(new ExportRelationship { From = family.Wife, To = family.Husband, Type = RelationshipType.Spouse });
+                model.Relationships.Add(new ExportRelationship { From = family.Husband!, To = family.Wife!, Type = RelationshipType.Spouse });
+                model.Relationships.Add(new ExportRelationship { From = family.Wife!, To = family.Husband!, Type = RelationshipType.Spouse });
+                model.Marriages.Add(new ExportMarriage
+                {
+                    Person1Id = family.Husband!,
+                    Person2Id = family.Wife!,
+                    Date = family.MarriageDate,
+                    Place = family.MarriagePlace
+                });
             }
-            foreach (var child in family.Children)
+
+            foreach (var child in family.Children.Where(personIds.Contains))
             {
-                if (!string.IsNullOrWhiteSpace(family.Husband))
-                    model.Relationships.Add(new ExportRelationship { From = child, To = family.Husband, Type = RelationshipType.Child });
-                if (!string.IsNullOrWhiteSpace(family.Wife))
-                    model.Relationships.Add(new ExportRelationship { From = child, To = family.Wife, Type = RelationshipType.Child });
+                if (hasHusband)
+                    model.Relationships.Add(new ExportRelationship { From = child, To = family.Husband!, Type = RelationshipType.Child });
+                if (hasWife)
+                    model.Relationships.Add(new ExportRelationship { From = child, To = family.Wife!, Type = RelationshipType.Child });
             }
         }
+
         return model;
     }
 
