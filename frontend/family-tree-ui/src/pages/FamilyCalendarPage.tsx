@@ -14,7 +14,8 @@ const eventNames = ['', 'Birth', 'Marriage', 'Divorce', 'Death', 'Graduation', '
 const personName = (person: Person) => person.displayName || [person.firstName, person.middleName, person.lastName].filter(Boolean).join(' ');
 
 export default function FamilyCalendarPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locale = language === 'ta' ? 'ta-IN' : language === 'hi' ? 'hi-IN' : 'en-GB';
   const [families, setFamilies] = useState<Family[]>([]);
   const [family, setFamily] = useState<Family | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
@@ -75,7 +76,7 @@ export default function FamilyCalendarPage() {
     });
     events.forEach((event) => {
       const date = new Date(event.eventDate);
-      if (date.getMonth() === monthNumber && date.getFullYear() === year) result.push({ date, title: `${event.personName ? `${event.personName}: ` : ''}${event.title}`, kind: eventNames[event.eventType] || 'Family event' });
+      if (date.getMonth() === monthNumber && date.getFullYear() === year) result.push({ date, title: `${event.personName ? `${event.personName}: ` : ''}${event.title}`, kind: t(eventNames[event.eventType] || 'Family event') });
     });
     return result.sort((left, right) => left.date.getDate() - right.date.getDate() || left.title.localeCompare(right.title));
   }, [events, marriages, month, people]);
@@ -86,7 +87,7 @@ export default function FamilyCalendarPage() {
         <Autocomplete options={families} value={family} onChange={(_, value) => void loadCalendar(value)} getOptionLabel={(option) => option.familyName} isOptionEqualToValue={(option, value) => option.id === value.id} renderInput={(params) => <TextField {...params} label={t("Family")} />} />
         <Stack direction="row" justifyContent="space-between" alignItems="center">
           <Button onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>{t("Previous")}</Button>
-          <Typography variant="h5">{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</Typography>
+          <Typography variant="h5">{month.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}</Typography>
           <Button onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>{t("Next")}</Button>
         </Stack>
         <Divider />
