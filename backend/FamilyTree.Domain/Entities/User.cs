@@ -15,6 +15,10 @@ public class User : BaseEntity
     public DateTime? EmailVerificationTokenExpiresAt { get; set; }
     public string? PasswordResetTokenHash { get; set; }
     public DateTime? PasswordResetTokenExpiresAt { get; set; }
+    public bool EmailNotificationsEnabled { get; set; } = true;
+    public bool PushNotificationsEnabled { get; set; } = true;
+    public bool BirthdayRemindersEnabled { get; set; } = true;
+    public bool AnniversaryRemindersEnabled { get; set; } = true;
 
     // Navigation property
     public ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
