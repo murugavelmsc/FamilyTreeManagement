@@ -1,4 +1,6 @@
 using FamilyTree.Application.Interfaces;
+using FamilyTree.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -9,23 +11,35 @@ public sealed class EmailNotificationService : INotificationService
 {
     private readonly IConfiguration _configuration;
     private readonly ILogger<EmailNotificationService> _logger;
+    private readonly FamilyTreeDbContext _dbContext;
+    private readonly IEmailSender _emailSender;
 
-    public EmailNotificationService(IConfiguration configuration, ILogger<EmailNotificationService> logger)
+    public EmailNotificationService(
+        IConfiguration configuration,
+        ILogger<EmailNotificationService> logger,
+        FamilyTreeDbContext dbContext,
+        IEmailSender emailSender)
     {
         _configuration = configuration;
         _logger = logger;
+        _dbContext = dbContext;
+        _emailSender = emailSender;
     }
 
     public string Channel => "email";
 
     public Task SendAsync(NotificationMessage message, CancellationToken cancellationToken = default)
     {
-        var enabled = _configuration.GetValue<bool>("Notifications:Email:Enabled");
-        if (enabled)
-            _logger.LogInformation("Email notification queued for user {UserId}: {Title}", message.UserId, message.Title);
-        else
-            _logger.LogDebug("Email notification skipped because Notifications:Email:Enabled is false.");
-        return Task.CompletedTask;
+        if (!_configuration.GetValue<bool>("Notifications:Email:Enabled") || !message.UserId.HasValue)
+            return;
+
+        var user = await _dbContext.Users.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == message.UserId.Value && item.IsActive &&
+                item.EmailConfirmed && item.EmailNotificationsEnabled, cancellationToken);
+        if (user == null)
+            return;
+
+        await _emailSender.SendAsync(user.Email, message.Title, message.Body, cancellationToken);
     }
 }
 
