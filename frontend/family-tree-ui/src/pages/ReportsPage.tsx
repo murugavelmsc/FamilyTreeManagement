@@ -1,4 +1,4 @@
-import { Box, Button, Divider, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { Box, Button, CircularProgress, Divider, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { useEffect, useMemo, useState } from 'react';
 import { apiClient } from '../services/apiClient';
 
@@ -26,6 +26,7 @@ export default function ReportsPage() {
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [personId, setPersonId] = useState('');
   const [message, setMessage] = useState('');
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
   useEffect(() => {
     const loadFamilies = async () => {
@@ -71,6 +72,27 @@ export default function ReportsPage() {
     } catch { setMessage('Unable to load person report data.'); }
   };
 
+  const downloadFamilyPdf = async () => {
+    if (!familyId) return;
+    setIsDownloadingPdf(true);
+    setMessage('');
+    try {
+      const response = await apiClient.get(`/reports/family/${familyId}/pdf`, { responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'family-report.pdf';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setMessage('Unable to generate the secure family PDF report.');
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
   const family = families.find((item) => item.id === familyId);
   const selectedPerson = people.find((item) => item.id === personId);
   const peopleById = useMemo(() => new Map(people.map((person) => [person.id, person])), [people]);
@@ -88,7 +110,12 @@ export default function ReportsPage() {
     <Box>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={2} sx={{ mb: 3 }}>
         <Typography variant="h4">Family Reports</Typography>
-        <Button className="print-action" variant="contained" onClick={() => window.print()} disabled={!familyId}>Save as PDF / Print</Button>
+        <Stack direction="row" spacing={1}>
+          <Button variant="outlined" onClick={() => window.print()} disabled={!familyId}>Print preview</Button>
+          <Button className="print-action" variant="contained" onClick={() => void downloadFamilyPdf()} disabled={!familyId || isDownloadingPdf}>
+            {isDownloadingPdf ? <CircularProgress size={20} color="inherit" /> : 'Download secure PDF'}
+          </Button>
+        </Stack>
       </Stack>
       <Stack spacing={3} className="report-content">
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
