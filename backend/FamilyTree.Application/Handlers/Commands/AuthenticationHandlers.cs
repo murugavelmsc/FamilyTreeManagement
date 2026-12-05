@@ -50,8 +50,8 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, U
             LastName = request.LastName.Trim(),
             IsActive = true,
             EmailConfirmed = _emailSender == null,
-            EmailVerificationTokenHash = _emailSender == null ? null : Convert.ToHexString(SHA256.HashData(Convert.FromHexString(Convert.ToHexString(RandomNumberGenerator.GetBytes(32))))),
-            EmailVerificationTokenExpiresAt = _emailSender == null ? null : DateTime.UtcNow.AddHours(24)
+            EmailVerificationTokenHash = null,
+            EmailVerificationTokenExpiresAt = null
         };
 
         await _unitOfWork.Repository<User>().AddAsync(user);
