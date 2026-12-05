@@ -4,6 +4,7 @@ using FamilyTree.Domain.Entities;
 using FamilyTree.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Configuration;
 
 namespace FamilyTree.Infrastructure.Services;
 
@@ -13,17 +14,56 @@ public sealed class FamilyBackgroundJobs
     private readonly ILogger<FamilyBackgroundJobs> _logger;
     private readonly IEnumerable<INotificationService> _notificationServices;
     private readonly TimeProvider _timeProvider;
+    private readonly IConfiguration? _configuration;
+    private readonly IBlobStorageService? _blobStorage;
 
     public FamilyBackgroundJobs(
         FamilyTreeDbContext dbContext,
         ILogger<FamilyBackgroundJobs> logger,
         IEnumerable<INotificationService> notificationServices,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        IConfiguration? configuration = null,
+        IBlobStorageService? blobStorage = null)
     {
         _dbContext = dbContext;
         _logger = logger;
         _notificationServices = notificationServices;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _configuration = configuration;
+        _blobStorage = blobStorage;
+    }
+
+    public async Task PurgeExpiredDocuments(CancellationToken cancellationToken = default)
+    {
+        if (_configuration?.GetValue<bool>("DocumentRetention:Enabled") != true)
+        {
+            _logger.LogInformation("Document retention purge is disabled.");
+            return;
+        }
+
+        if (_blobStorage == null)
+            throw new InvalidOperationException("Document retention is enabled but blob storage is not registered.");
+
+        var retentionDays = Math.Clamp(_configuration.GetValue<int>("DocumentRetention:DeletedDocumentRetentionDays", 365), 1, 3650);
+        var cutoff = _timeProvider.GetUtcNow().UtcDateTime.AddDays(-retentionDays);
+        var expired = await _dbContext.Documents.IgnoreQueryFilters()
+            .Where(document => document.IsDeleted && document.UpdatedDate.HasValue &&
+                               document.UpdatedDate.Value <= cutoff)
+            .OrderBy(document => document.UpdatedDate)
+            .Take(100)
+            .ToListAsync(cancellationToken);
+
+        foreach (var document in expired)
+        {
+            await _blobStorage.DeleteAsync(document.FilePath, cancellationToken);
+            _dbContext.Documents.Remove(document);
+        }
+
+        if (expired.Count > 0)
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Purged {DocumentCount} deleted documents past the {RetentionDays}-day retention window.",
+            expired.Count, retentionDays);
     }
 
     public async Task GenerateThumbnails()
