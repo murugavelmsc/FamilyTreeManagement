@@ -387,6 +387,11 @@ const translations: Record<LanguageCode, TranslationMap> = {
     "people": "உறுப்பினர்கள்",
     "No family members to display.": "காண்பிக்க குடும்ப உறுப்பினர்கள் இல்லை.",
     "Selected": "தேர்ந்தெடுக்கப்பட்டது",
+    "If the account exists and is verified, password reset instructions will be sent.": "கணக்கு இருந்து மின்னஞ்சல் சரிபார்க்கப்பட்டிருந்தால், கடவுச்சொல் மீட்டமைப்பு வழிமுறைகள் அனுப்பப்படும்.",
+    "If the account needs verification, instructions will be sent.": "கணக்கிற்கு சரிபார்ப்பு தேவைப்பட்டால், வழிமுறைகள் அனுப்பப்படும்.",
+    "Email verified. You can now sign in.": "மின்னஞ்சல் சரிபார்க்கப்பட்டது. இப்போது உள்நுழையலாம்.",
+    "Password updated. You can now sign in with the new password.": "கடவுச்சொல் புதுப்பிக்கப்பட்டது. புதிய கடவுச்சொல்லுடன் உள்நுழையலாம்.",
+    "Password changed. Other active sessions have been signed out.": "கடவுச்சொல் மாற்றப்பட்டது. மற்ற செயலில் உள்ள அமர்வுகள் வெளியேற்றப்பட்டன.",
   },
   hi: {
     'Family Tree Management': 'पारिवारिक वंश-वृक्ष प्रबंधन',
@@ -770,6 +775,11 @@ const translations: Record<LanguageCode, TranslationMap> = {
     "people": "सदस्य",
     "No family members to display.": "दिखाने के लिए कोई पारिवारिक सदस्य नहीं है।",
     "Selected": "चयनित",
+    "If the account exists and is verified, password reset instructions will be sent.": "यदि खाता मौजूद है और सत्यापित है, तो पासवर्ड रीसेट निर्देश भेजे जाएँगे।",
+    "If the account needs verification, instructions will be sent.": "यदि खाते को सत्यापन की आवश्यकता है, तो निर्देश भेजे जाएँगे।",
+    "Email verified. You can now sign in.": "ईमेल सत्यापित हो गया। अब आप साइन इन कर सकते हैं।",
+    "Password updated. You can now sign in with the new password.": "पासवर्ड अपडेट हो गया। अब नए पासवर्ड से साइन इन करें।",
+    "Password changed. Other active sessions have been signed out.": "पासवर्ड बदल दिया गया। अन्य सक्रिय सत्रों से साइन आउट कर दिया गया।",
   }
 };
 
