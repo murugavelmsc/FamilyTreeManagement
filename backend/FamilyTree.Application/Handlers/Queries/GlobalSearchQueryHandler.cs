@@ -44,10 +44,19 @@ public class GlobalFamilySearchQueryHandler : IRequestHandler<GlobalFamilySearch
         if (!string.IsNullOrWhiteSpace(term))
         {
             var events = _unitOfWork.Repository<FamilyEvent>().GetQueryable();
-            if (_configuration?.GetValue<bool>("Search:UseSqlServerFullText") == true)
+            var fullTextTerms = term.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(word => new string(word.Where(char.IsLetterOrDigit).ToArray()))
+                .Where(word => word.Length > 0)
+                .ToArray();
+            var matchingRelationshipTypes = Enum.GetValues<RelationshipType>()
+                .Where(value => value.ToString().Contains(term, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            var matchingEventTypes = Enum.GetValues<EventType>()
+                .Where(value => value.ToString().Contains(term, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            if (_configuration?.GetValue<bool>("Search:UseSqlServerFullText") == true && fullTextTerms.Length > 0)
             {
-                var fullTextCondition = string.Join(" AND ", term.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                    .Select(word => $"\"{word.Replace("\"", string.Empty)}*\""));
+                var fullTextCondition = string.Join(" AND ", fullTextTerms.Select(word => $"\"{word}*\""));
                 peopleQuery = peopleQuery.Where(person =>
                     EF.Functions.Contains(person.FirstName, fullTextCondition) ||
                     EF.Functions.Contains(person.MiddleName!, fullTextCondition) ||
@@ -73,6 +82,10 @@ public class GlobalFamilySearchQueryHandler : IRequestHandler<GlobalFamilySearch
                     person.RelationshipsAsTarget.Any(relationship => relationship.Person != null &&
                         (relationship.Person.FirstName.Contains(term) ||
                          relationship.Person.LastName.Contains(term))) ||
+                    person.RelationshipsAsSource.Any(relationship => matchingRelationshipTypes.Contains(relationship.RelationshipType)) ||
+                    person.RelationshipsAsTarget.Any(relationship => matchingRelationshipTypes.Contains(relationship.RelationshipType)) ||
+                    events.Any(eventItem => eventItem.PersonId == person.Id && matchingEventTypes.Contains(eventItem.EventType)) ||
+                    events.Any(eventItem => eventItem.FamilyId == person.FamilyId && matchingEventTypes.Contains(eventItem.EventType)) ||
                     events.Any(eventItem => eventItem.PersonId == person.Id &&
                         (eventItem.Title.Contains(term) ||
                          (eventItem.Description ?? string.Empty).Contains(term))) ||
@@ -107,6 +120,10 @@ public class GlobalFamilySearchQueryHandler : IRequestHandler<GlobalFamilySearch
                     person.RelationshipsAsTarget.Any(relationship => relationship.Person != null &&
                         (relationship.Person.FirstName.Contains(term) ||
                          relationship.Person.LastName.Contains(term))) ||
+                    person.RelationshipsAsSource.Any(relationship => matchingRelationshipTypes.Contains(relationship.RelationshipType)) ||
+                    person.RelationshipsAsTarget.Any(relationship => matchingRelationshipTypes.Contains(relationship.RelationshipType)) ||
+                    events.Any(eventItem => eventItem.PersonId == person.Id && matchingEventTypes.Contains(eventItem.EventType)) ||
+                    events.Any(eventItem => eventItem.FamilyId == person.FamilyId && matchingEventTypes.Contains(eventItem.EventType)) ||
                     events.Any(eventItem => eventItem.PersonId == person.Id &&
                         (eventItem.Title.Contains(term) ||
                          (eventItem.Description ?? string.Empty).Contains(term))) ||
