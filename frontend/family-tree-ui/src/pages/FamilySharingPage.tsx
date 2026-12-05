@@ -37,12 +37,12 @@ export default function FamilySharingPage() {
   useEffect(() => {
     apiClient.get<FamilyOption[]>('/Families', { params: { pageNumber: 1, pageSize: 500 } })
       .then((response) => setFamilies(response.data ?? []))
-      .catch(() => setMessage('Unable to load families.'));
+      .catch(() => setMessage(t("Unable to load families.")));
   }, []);
 
   const loadShares = async () => {
     if (!family) {
-      setMessage('Choose a family to view its access list.');
+      setMessage(t("Choose a family to view its access list."));
       return;
     }
     setIsLoading(true);
@@ -51,7 +51,7 @@ export default function FamilySharingPage() {
       setShares(response.data ?? []);
       setMessage('');
     } catch {
-      setMessage('Unable to load family access.');
+      setMessage(t("Unable to load family access."));
     } finally {
       setIsLoading(false);
     }
@@ -59,7 +59,7 @@ export default function FamilySharingPage() {
 
   const shareFamily = async () => {
     if (!family || !userId.trim()) {
-      setMessage('Choose a family and enter the recipient user ID.');
+      setMessage(t("Choose a family and enter the recipient user ID."));
       return;
     }
     setIsSaving(true);
@@ -75,9 +75,9 @@ export default function FamilySharingPage() {
       setUserId('');
       setNotes('');
       await loadShares();
-      setMessage('Family access granted successfully.');
+      setMessage(t("Family access granted successfully."));
     } catch {
-      setMessage('Unable to update family access. Check the recipient ID and your permissions.');
+      setMessage(t("Unable to update family access. Check the recipient ID and your permissions."));
     } finally {
       setIsSaving(false);
     }
