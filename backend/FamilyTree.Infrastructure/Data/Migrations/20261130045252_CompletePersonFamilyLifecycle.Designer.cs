@@ -1449,7 +1449,7 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                     b.HasOne("FamilyTree.Domain.Entities.Location", "LocationEntity")
                         .WithMany()
                         .HasForeignKey("LocationId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("FamilyTree.Domain.Entities.Person", "Person")
                         .WithMany()
@@ -1487,7 +1487,7 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                     b.HasOne("FamilyTree.Domain.Entities.Person", "Person")
                         .WithMany("Locations")
                         .HasForeignKey("PersonId")
-                        .OnDelete(DeleteBehavior.Cascade);
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Person");
                 });
@@ -1570,7 +1570,7 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                     b.HasOne("FamilyTree.Domain.Entities.Person", "Person")
                         .WithMany()
                         .HasForeignKey("PersonId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("FamilyTree.Domain.Entities.Person", null)
