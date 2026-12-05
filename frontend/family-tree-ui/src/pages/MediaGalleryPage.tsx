@@ -106,7 +106,7 @@ export default function MediaGalleryPage() {
             onChange={(_, value) => { setFamily(value); setMessage(''); }}
             getOptionLabel={(option) => option.familyName}
             isOptionEqualToValue={(option, value) => option.id === value.id}
-            renderInput={(params) => <TextField {...params} label="Family" placeholder="Search family names" />}
+            renderInput={(params) => <TextField {...params} label={t("Family")} placeholder={t("Search family names")} />}
           />
           <Autocomplete
             options={persons}
@@ -115,13 +115,13 @@ export default function MediaGalleryPage() {
             getOptionLabel={personName}
             isOptionEqualToValue={(option, value) => option.id === value.id}
             disabled={!family}
-            renderInput={(params) => <TextField {...params} label="Person (optional)" placeholder="Attach to a family member" />}
+            renderInput={(params) => <TextField {...params} label={t("Person (optional)")} placeholder={t("Attach to a family member")} />}
           />
         </Box>
         <Divider />
-        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Add to the archive</Typography>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{t("Add to the archive")}</Typography>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-          <TextField select label="Media type" value={mediaType} onChange={(event) => setMediaType(Number(event.target.value))} fullWidth>
+          <TextField select label={t("Media type")} value={mediaType} onChange={(event) => setMediaType(Number(event.target.value))} fullWidth>
             {mediaTypes.map((type, index) => <MenuItem key={type} value={index + 1}>{type}</MenuItem>)}
           </TextField>
           <Button variant="outlined" component="label" sx={{ minHeight: 42, justifyContent: 'flex-start', px: 1.5, overflow: 'hidden' }}>
@@ -129,7 +129,7 @@ export default function MediaGalleryPage() {
             <input type="file" hidden accept="image/*,video/*,audio/*,.pdf" onChange={(event) => setFile(event.target.files?.[0] || null)} />
           </Button>
         </Box>
-        <TextField label="Description (optional)" value={description} onChange={(event) => setDescription(event.target.value)} fullWidth multiline minRows={2} />
+        <TextField label={t("Description (optional)")} value={description} onChange={(event) => setDescription(event.target.value)} fullWidth multiline minRows={2} />
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
           <Button variant="contained" onClick={() => void uploadMedia()} disabled={!family || !file || isUploading}>
             {isUploading ? 'Uploading…' : 'Upload media'}
@@ -141,7 +141,7 @@ export default function MediaGalleryPage() {
         {message && <Alert severity={message.startsWith('Unable') ? 'error' : 'success'}>{message}</Alert>}
         <Divider />
         <Stack direction="row" justifyContent="space-between" alignItems="center">
-          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Family gallery</Typography>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{t("Family gallery")}</Typography>
           <Chip size="small" label={items.length} />
         </Stack>
         {items.length ? (
@@ -158,7 +158,7 @@ export default function MediaGalleryPage() {
                 <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
                   <Typography variant="body2" noWrap sx={{ fontWeight: 700 }} title={item.fileName}>{item.fileName}</Typography>
                   {item.description && <Typography variant="caption" color="text.secondary" display="block" noWrap>{item.description}</Typography>}
-                  <Button component="a" href={item.filePath} target="_blank" rel="noreferrer" size="small" sx={{ mt: 0.75, px: 0 }}>Open file</Button>
+                  <Button component="a" href={item.filePath} target="_blank" rel="noreferrer" size="small" sx={{ mt: 0.75, px: 0 }}>{t("Open file")}</Button>
                 </CardContent>
               </Card>
             ))}
