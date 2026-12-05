@@ -108,7 +108,7 @@ export default function FamilySharingPage() {
             helperText={t("Enter the account ID of the person you want to invite.")}
           />
           <TextField select label={t("Access level")} value={accessLevel} onChange={(event) => setAccessLevel(Number(event.target.value))} fullWidth>
-            {accessLevels.map((level) => <MenuItem key={level.value} value={level.value}>{level.label}</MenuItem>)}
+            {accessLevels.map((level) => <MenuItem key={level.value} value={level.value}>{t(level.label)}</MenuItem>)}
           </TextField>
         </Box>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
@@ -136,7 +136,7 @@ export default function FamilySharingPage() {
                 <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{share.sharedWithUserId}</Typography>
                 {share.notes && <Typography variant="caption" color="text.secondary">{share.notes}</Typography>}
               </Box>
-              <Chip size="small" label={accessLevels.find((level) => level.value === share.accessLevel)?.label || 'Unknown access'} />
+              <Chip size="small" label={accessLevels.find((level) => level.value === share.accessLevel)?.label ? t(accessLevels.find((level) => level.value === share.accessLevel)!.label) : t('Unknown access')} />
               <Typography variant="caption" color="text.secondary">
                 {share.expiryDate ? `Expires ${new Date(share.expiryDate).toLocaleDateString()}` : 'No expiry'}
               </Typography>
