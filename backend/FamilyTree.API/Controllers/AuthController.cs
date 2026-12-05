@@ -80,6 +80,14 @@ public class AuthController : ControllerBase
         return NoContent();
     }
 
+    [HttpPost("resend-verification")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ResendVerification([FromBody] ForgotPasswordRequest request, CancellationToken cancellationToken)
+    {
+        await _mediator.Send(new ResendEmailVerificationCommand { Email = request.Email }, cancellationToken);
+        return Accepted(new { message = "If the account needs verification, instructions will be sent." });
+    }
+
     [HttpPost("verify-email")]
     [AllowAnonymous]
     public async Task<IActionResult> VerifyEmail([FromBody] TokenRequest request, CancellationToken cancellationToken)
