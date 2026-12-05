@@ -1,6 +1,7 @@
 import { Alert, Autocomplete, Box, Button, Chip, Divider, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient } from '../services/apiClient';
 
 type FamilyOption = { id: string; familyName: string };
@@ -22,6 +23,7 @@ const personName = (person: PersonOption) => person.displayName || [person.first
 const endReasons = ['', 'Divorce', 'Widowed', 'Annulment', 'Separation'];
 
 export default function MarriageManagementPage() {
+  const { t } = useLanguage();
   const [families, setFamilies] = useState<FamilyOption[]>([]);
   const [family, setFamily] = useState<FamilyOption | null>(null);
   const [persons, setPersons] = useState<PersonOption[]>([]);
@@ -134,7 +136,7 @@ export default function MarriageManagementPage() {
   };
 
   return (
-    <PageCard title="Marriage Management">
+    <PageCard title={t("Marriage Management")}>
       <Stack spacing={3}>
         <Typography variant="body2" color="text.secondary">
           Record marriages and partnerships between members of a family, including dates, places and status.
