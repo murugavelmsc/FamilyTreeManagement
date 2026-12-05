@@ -6,9 +6,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using FamilyTree.Application.Interfaces;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Processing;
+using ImageMagick;
 
 namespace FamilyTree.API.Controllers;
 
@@ -94,32 +92,35 @@ public class MediaController : ControllerBase
             try
             {
                 await using var imageStream = file.OpenReadStream();
-                using var image = await Image.LoadAsync(imageStream, cancellationToken);
+                using var image = new MagickImage(imageStream);
+
                 if (image.Width > 12000 || image.Height > 12000)
                     return BadRequest("Image dimensions cannot exceed 12,000 by 12,000 pixels.");
 
-                image.Mutate(context => context.AutoOrient());
+                // Normalize EXIF orientation and store a JPEG independent of the client extension.
+                image.AutoOrient();
+                image.Format = MagickFormat.Jpeg;
+                image.Quality = 90;
 
-                // Preserve the full-resolution original (after orientation normalization).
                 await using var normalizedStream = new MemoryStream();
-                await image.SaveAsJpegAsync(normalizedStream, new JpegEncoder { Quality = 90 }, cancellationToken);
+                image.Write(normalizedStream);
                 normalizedStream.Position = 0;
                 filePath = await blobStorage.UploadAsync(normalizedStream, $"{Guid.NewGuid():N}.jpg", "image/jpeg", cancellationToken);
 
-                // Generate a separate thumbnail without degrading the stored original.
-                using var thumbnail = image.Clone(context => context.Resize(new ResizeOptions
-                {
-                    Size = new Size(320, 320),
-                    Mode = ResizeMode.Max
-                }));
+                // Generate a separate thumbnail without degrading the stored full-resolution image.
+                using var thumbnail = new MagickImage(image);
+                thumbnail.Resize(new MagickGeometry(320, 320));
+                thumbnail.Format = MagickFormat.Jpeg;
+                thumbnail.Quality = 80;
+
                 await using var thumbnailStream = new MemoryStream();
-                await thumbnail.SaveAsJpegAsync(thumbnailStream, new JpegEncoder { Quality = 80 }, cancellationToken);
+                thumbnail.Write(thumbnailStream);
                 thumbnailStream.Position = 0;
                 thumbnailPath = await blobStorage.UploadAsync(thumbnailStream, $"thumb-{Guid.NewGuid():N}.jpg", "image/jpeg", cancellationToken);
             }
-            catch (UnknownImageFormatException)
+            catch (MagickException)
             {
-                return BadRequest("The uploaded image content is not a supported image format.");
+                return BadRequest("The uploaded image content is not a supported or valid image format.");
             }
         }
         else
