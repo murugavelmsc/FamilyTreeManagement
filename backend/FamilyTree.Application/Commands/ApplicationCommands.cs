@@ -262,6 +262,11 @@ public class LoginCommand : IRequest<LoginResponseDto>
     public string Password { get; set; } = string.Empty;
 }
 
+public class ResendEmailVerificationCommand : IRequest<bool>
+{
+    public string Email { get; set; } = string.Empty;
+}
+
 public class VerifyEmailCommand : IRequest<bool>
 {
     public string Token { get; set; } = string.Empty;
