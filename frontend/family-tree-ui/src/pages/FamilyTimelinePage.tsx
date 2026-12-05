@@ -87,10 +87,10 @@ export default function FamilyTimelinePage() {
             }}
             getOptionLabel={(family) => family.familyName}
             isOptionEqualToValue={(option, value) => option.id === value.id}
-            renderInput={(params) => <TextField {...params} label="Family Name" />}
+            renderInput={(params) => <TextField {...params} label={t("Family Name")} />}
             fullWidth
           />
-          <Button variant="contained" onClick={loadTimeline}>Load Timeline</Button>
+          <Button variant="contained" onClick={loadTimeline}>{t("Load Timeline")}</Button>
         </Stack>
         {message && <Typography color="error">{message}</Typography>}
         {events.length > 0 && (
@@ -117,7 +117,7 @@ export default function FamilyTimelinePage() {
             })}
           </Stack>
         )}
-        {!message && selectedFamily && events.length === 0 && <Typography color="text.secondary">No events recorded for this family.</Typography>}
+        {!message && selectedFamily && events.length === 0 && <Typography color="text.secondary">{t("No events recorded for this family.")}</Typography>}
       </Stack>
     </PageCard>
   );
