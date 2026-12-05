@@ -191,6 +191,11 @@ public class AuthHandlerTests
             Token = token,
             NewPassword = "ReplacementPass2!"
         }, CancellationToken.None)).Should().BeTrue();
+        (await resetHandler.Handle(new ResetPasswordCommand
+        {
+            Token = token,
+            NewPassword = "AnotherPass3!"
+        }, CancellationToken.None)).Should().BeFalse();
 
         var updated = await context.Users.SingleAsync();
         passwordHasher.Verify("ReplacementPass2!", updated.PasswordHash).Should().BeTrue();
@@ -220,6 +225,7 @@ public class AuthHandlerTests
             FirstName = "Verify",
             LastName = "User"
         }, CancellationToken.None);
+        (await context.Users.SingleAsync()).EmailConfirmed.Should().BeFalse();
 
         var token = emailSender.Messages.Single().Body.Split(' ').Last();
         var verifyHandler = new VerifyEmailCommandHandler(unitOfWork);
