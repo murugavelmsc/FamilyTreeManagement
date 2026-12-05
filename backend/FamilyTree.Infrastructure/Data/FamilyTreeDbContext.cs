@@ -315,6 +315,8 @@ public class FamilyTreeDbContext : DbContext
             entity.Property(e => e.FirstName).IsRequired().HasMaxLength(50);
             entity.Property(e => e.LastName).IsRequired().HasMaxLength(50);
             entity.Property(e => e.SecurityStamp).IsRequired().HasMaxLength(64);
+            entity.Property(e => e.FailedLoginAttempts).HasDefaultValue(0);
+            entity.HasIndex(e => e.LockoutEnd);
             entity.Property(e => e.IsDeleted).HasDefaultValue(false);
             entity.HasQueryFilter(e => !e.IsDeleted);
 
