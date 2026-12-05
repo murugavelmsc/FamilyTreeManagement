@@ -143,6 +143,35 @@ public class FamilyAccessFilterTests
         executingContext.Result.Should().BeOfType<NotFoundResult>();
     }
 
+    [Fact]
+    public async Task PersonEndpoint_ShouldAllowFamilyOwnerToViewPrivatePerson()
+    {
+        var options = new DbContextOptionsBuilder<FamilyTreeDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var dbContext = new FamilyTreeDbContext(options);
+        var userId = Guid.NewGuid();
+        var family = NewFamily();
+        family.OwnerId = userId;
+        var person = NewPerson(family.Id);
+        person.Visibility = PersonVisibility.Private;
+        dbContext.Families.Add(family);
+        dbContext.Persons.Add(person);
+        await dbContext.SaveChangesAsync();
+
+        var filter = new FamilyAccessFilter(dbContext, new FamilyAccessService(dbContext));
+        var (actionContext, executingContext) = CreateActionContext(userId, person.Id);
+        var nextCalled = false;
+
+        await filter.OnActionExecutionAsync(executingContext, () =>
+        {
+            nextCalled = true;
+            return Task.FromResult(new ActionExecutedContext(actionContext, new List<IFilterMetadata>(), new object()));
+        });
+
+        nextCalled.Should().BeTrue();
+    }
+
     private static (ActionContext Action, ActionExecutingContext Executing) CreateActionContext(
         Guid userId,
         Guid resourceId,
