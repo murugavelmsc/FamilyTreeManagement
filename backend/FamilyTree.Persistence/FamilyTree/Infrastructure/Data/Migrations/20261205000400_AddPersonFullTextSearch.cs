@@ -16,7 +16,7 @@ public sealed class AddPersonFullTextSearch : Migration
             IF FULLTEXTSERVICEPROPERTY('IsFullTextInstalled') = 1
             BEGIN
                 IF NOT EXISTS (SELECT 1 FROM sys.fulltext_catalogs WHERE name = N'FamilyTreeSearchCatalog')
-                    CREATE FULLTEXT CATALOG [FamilyTreeSearchCatalog] AS DEFAULT;
+                    CREATE FULLTEXT CATALOG [FamilyTreeSearchCatalog];
 
                 IF NOT EXISTS (SELECT 1 FROM sys.fulltext_indexes WHERE object_id = OBJECT_ID(N'dbo.Persons'))
                 BEGIN
