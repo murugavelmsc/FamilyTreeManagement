@@ -336,8 +336,14 @@ public class ImportExportController : ControllerBase
             var wifeId = husbandId == marriage.Person1Id ? marriage.Person2Id : marriage.Person1Id;
             builder.AppendLine($"1 HUSB @{husbandId}@");
             builder.AppendLine($"1 WIFE @{wifeId}@");
-            if (marriage.Date.HasValue) builder.AppendLine($"1 MARR\n2 DATE {marriage.Date:dd MMM yyyy}");
-            if (!string.IsNullOrWhiteSpace(marriage.Place)) builder.AppendLine($"2 PLAC {marriage.Place}");
+            if (marriage.Date.HasValue || !string.IsNullOrWhiteSpace(marriage.Place))
+            {
+                builder.AppendLine("1 MARR");
+                if (marriage.Date.HasValue)
+                    builder.AppendLine($"2 DATE {marriage.Date:dd MMM yyyy}");
+                if (!string.IsNullOrWhiteSpace(marriage.Place))
+                    builder.AppendLine($"2 PLAC {marriage.Place}");
+            }
 
             foreach (var child in model.Relationships.Where(item =>
                          (item.Type is RelationshipType.Child or RelationshipType.BiologicalChild or RelationshipType.AdoptedChild) &&
