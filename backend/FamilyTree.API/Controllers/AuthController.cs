@@ -4,6 +4,7 @@ using FamilyTree.Application.DTOs;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace FamilyTree.API.Controllers;
 
@@ -78,6 +79,54 @@ public class AuthController : ControllerBase
         });
         return NoContent();
     }
+
+    [HttpPost("verify-email")]
+    [AllowAnonymous]
+    public async Task<IActionResult> VerifyEmail([FromBody] TokenRequest request, CancellationToken cancellationToken)
+    {
+        var verified = await _mediator.Send(new VerifyEmailCommand { Token = request.Token }, cancellationToken);
+        return verified ? Ok(new { message = "Email verified. You can now sign in." }) : BadRequest(new { message = "The verification token is invalid or expired." });
+    }
+
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request, CancellationToken cancellationToken)
+    {
+        await _mediator.Send(new RequestPasswordResetCommand { Email = request.Email }, cancellationToken);
+        return Accepted(new { message = "If the account exists and is verified, password reset instructions will be sent." });
+    }
+
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        var reset = await _mediator.Send(new ResetPasswordCommand
+        {
+            Token = request.Token,
+            NewPassword = request.NewPassword
+        }, cancellationToken);
+        return reset ? NoContent() : BadRequest(new { message = "The reset token is invalid, expired, or the password does not meet the minimum length." });
+    }
+
+    [HttpPost("change-password")]
+    [Authorize]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return Unauthorized();
+        var changed = await _mediator.Send(new ChangePasswordCommand
+        {
+            UserId = userId,
+            CurrentPassword = request.CurrentPassword,
+            NewPassword = request.NewPassword
+        }, cancellationToken);
+        return changed ? NoContent() : BadRequest(new { message = "Current password is incorrect or the new password is too short." });
+    }
+
+    public sealed record TokenRequest(string Token);
+    public sealed record ForgotPasswordRequest(string Email);
+    public sealed record ResetPasswordRequest(string Token, string NewPassword);
+    public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 
     private void SetRefreshCookie(string token)
     {
