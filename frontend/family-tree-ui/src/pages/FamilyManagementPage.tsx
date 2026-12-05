@@ -1,6 +1,7 @@
 import { Autocomplete, Button, FormControlLabel, Stack, Switch, TextField, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient } from '../services/apiClient';
 
 type FamilyOption = {
@@ -16,6 +17,7 @@ type FamilyOption = {
 };
 
 export default function FamilyManagementPage() {
+  const { t } = useLanguage();
   const [families, setFamilies] = useState<FamilyOption[]>([]);
   const [selectedFamily, setSelectedFamily] = useState<FamilyOption | null>(null);
   const [familyName, setFamilyName] = useState('');
@@ -113,7 +115,7 @@ export default function FamilyManagementPage() {
   };
 
   return (
-    <PageCard title="Family Management">
+    <PageCard title={t("Family Management")}>
       <Stack spacing={2}>
         <Typography variant="h6">{isUpdating ? 'Update Family' : 'Create New Family'}</Typography>
         {!isUpdating && (
