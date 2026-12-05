@@ -185,6 +185,8 @@ public sealed class ChangePasswordCommandHandler : IRequestHandler<ChangePasswor
             return false;
 
         user.PasswordHash = _passwordHasher.HashPassword(request.NewPassword);
+        user.PasswordResetTokenHash = null;
+        user.PasswordResetTokenExpiresAt = null;
         user.SecurityStamp = Guid.NewGuid().ToString("N");
         user.UpdatedDate = DateTime.UtcNow;
         await _unitOfWork.Repository<User>().UpdateAsync(user);
