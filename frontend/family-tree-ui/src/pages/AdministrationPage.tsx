@@ -1,6 +1,7 @@
 import { Box, Button, Chip, MenuItem, Stack, Switch, Tab, Tabs, TextField, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient, getApiErrorMessage } from '../services/apiClient';
 
 type User = { id: string; email: string; firstName: string; lastName: string; isActive: boolean; roles: string[] };
@@ -8,6 +9,7 @@ type Role = { id: string; name: string; description?: string };
 type RelationshipType = { relationshipTypeId: number; name: string; description?: string; isDirectional: boolean };
 
 export default function AdministrationPage() {
+  const { t } = useLanguage();
   const [tab, setTab] = useState(0);
   const [users, setUsers] = useState<User[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
@@ -63,7 +65,7 @@ export default function AdministrationPage() {
   };
 
   return (
-    <PageCard title="Administration">
+    <PageCard title={t("Administration")}>
       <Tabs value={tab} onChange={(_, value) => setTab(value)} variant="scrollable" scrollButtons="auto" sx={{ mb: 3 }}>
         <Tab label="Users" />
         <Tab label="Roles" />
