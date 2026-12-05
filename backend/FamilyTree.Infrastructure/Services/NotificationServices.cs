@@ -10,18 +10,15 @@ namespace FamilyTree.Infrastructure.Services;
 public sealed class EmailNotificationService : INotificationService
 {
     private readonly IConfiguration _configuration;
-    private readonly ILogger<EmailNotificationService> _logger;
     private readonly FamilyTreeDbContext _dbContext;
     private readonly IEmailSender _emailSender;
 
     public EmailNotificationService(
         IConfiguration configuration,
-        ILogger<EmailNotificationService> logger,
         FamilyTreeDbContext dbContext,
         IEmailSender emailSender)
     {
         _configuration = configuration;
-        _logger = logger;
         _dbContext = dbContext;
         _emailSender = emailSender;
     }
