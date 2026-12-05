@@ -2,6 +2,7 @@ import { Autocomplete, Avatar, Button, FormControlLabel, Grid2, MenuItem, Stack,
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient } from '../services/apiClient';
 
 type FamilyOption = {
@@ -41,6 +42,7 @@ type PersonOption = {
 };
 
 export default function PersonManagementPage() {
+  const { t } = useLanguage();
   const [searchParams] = useSearchParams();
   const requestedFamilyId = searchParams.get('familyId');
   const requestedPersonId = searchParams.get('personId');
@@ -419,7 +421,7 @@ export default function PersonManagementPage() {
   };
 
   return (
-    <PageCard title="Person Management">
+    <PageCard title={t("Person Management")}>
       <Grid2 container spacing={2}>
         <Grid2 size={{ xs: 12, md: 6 }}>
           <Stack spacing={2}>
