@@ -438,7 +438,7 @@ const translations: Record<LanguageCode, TranslationMap> = {
     'Enter both email and password.': 'ईमेल और पासवर्ड दोनों दर्ज करें।',
     'Login failed. Verify credentials and API availability.': 'लॉगिन विफल हुआ। विवरण और सेवा कनेक्शन जाँचें।',
     'Hide password': 'पासवर्ड छिपाएँ',
-    'Show password': 'पासवर्ड दिखाएँ'
+    'Show password': 'पासवर्ड दिखाएँ',
     "Family Management": "परिवार प्रबंधन",
     "Person Management": "सदस्य प्रबंधन",
     "Relationship Management": "रिश्ता प्रबंधन",
