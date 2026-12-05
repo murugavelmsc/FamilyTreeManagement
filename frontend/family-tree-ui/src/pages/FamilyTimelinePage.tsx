@@ -24,7 +24,8 @@ type FamilyEvent = {
 const eventTypes = ['', 'Birth', 'Marriage', 'Divorce', 'Death', 'Graduation', 'Migration', 'Employment', 'Military Service', 'Anniversary', 'Family Reunion', 'Other'];
 
 export default function FamilyTimelinePage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locale = language === 'ta' ? 'ta-IN' : language === 'hi' ? 'hi-IN' : 'en-GB';
   const [searchParams] = useSearchParams();
   const requestedFamilyId = searchParams.get('familyId');
   const requestedPersonId = searchParams.get('personId');
@@ -103,8 +104,8 @@ export default function FamilyTimelinePage() {
                   <Box sx={{ flex: 1, borderBottom: '1px solid', borderColor: 'divider', pb: 2 }}>
                     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
                       <Typography variant="h6" component="span">{date.getFullYear()}</Typography>
-                      <Chip size="small" label={eventTypes[event.eventType] || 'Event'} />
-                      <Typography variant="body2" color="text.secondary">{date.toLocaleDateString()}</Typography>
+                      <Chip size="small" label={t(eventTypes[event.eventType] || 'Event')} />
+                      <Typography variant="body2" color="text.secondary">{date.toLocaleDateString(locale)}</Typography>
                     </Stack>
                     <Typography variant="body1" sx={{ mt: 0.5 }}>
                       {event.personName ? `${event.personName} ` : ''}{event.title}
