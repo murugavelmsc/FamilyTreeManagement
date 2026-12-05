@@ -1,17 +1,15 @@
-import { Card, CardContent, Typography } from '@mui/material';
-import { PropsWithChildren } from 'react';
+import { Card, CardContent, Divider, Typography } from '@mui/material';
+import type { PropsWithChildren } from 'react';
 
-type Props = PropsWithChildren<{ title: string }>;
+type Props = PropsWithChildren<{ title: string; className?: string }>;
 
-export default function PageCard({ title, children }: Props) {
+export default function PageCard({ title, children, className }: Props) {
   return (
-    <Card sx={{
-      border: '1px solid rgba(4,93,86,0.16)',
-      boxShadow: '0 10px 30px rgba(4,93,86,0.08)',
-      background: 'rgba(255,253,247,0.96)'
-    }}>
-      <CardContent sx={{ p: { xs: 2, sm: 3 }, '&:last-child': { pb: { xs: 2, sm: 3 } } }}>
-        <Typography variant="h5" sx={{ mb: 3, pb: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>{title}</Typography>
+    <Card className={['page-card', className].filter(Boolean).join(' ')}>
+      <CardContent className="page-card-content">
+        <Typography className="page-kicker">FAMILY ARCHIVE</Typography>
+        <Typography variant="h4" component="h1" className="page-title">{title}</Typography>
+        <Divider className="page-title-divider" />
         {children}
       </CardContent>
     </Card>

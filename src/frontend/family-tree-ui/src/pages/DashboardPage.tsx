@@ -1,150 +1,116 @@
-import CelebrationIcon from '@mui/icons-material/Celebration';
-import CakeIcon from '@mui/icons-material/Cake';
-import FavoriteIcon from '@mui/icons-material/Favorite';
-import ParkIcon from '@mui/icons-material/Park';
-import PeopleIcon from '@mui/icons-material/People';
-import { Alert, Box, Button, Chip, CircularProgress, Grid2, Paper, Stack, Typography } from '@mui/material';
+import {
+  AccountTreeRounded,
+  AddRounded,
+  ArrowForwardRounded,
+  AutoStoriesRounded,
+  CakeRounded,
+  CalendarMonthRounded,
+  CelebrationRounded,
+  Diversity3Rounded,
+  EventAvailableRounded,
+  FavoriteRounded,
+  FamilyRestroomRounded,
+  GroupsRounded,
+  LocationOnRounded,
+  ParkRounded,
+  RefreshRounded,
+  TimelineRounded
+} from '@mui/icons-material';
+import {
+  Alert,
+  Avatar,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Grid2,
+  Paper,
+  Stack,
+  Typography
+} from '@mui/material';
 import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useEffect, useMemo, useState } from 'react';
 import type { LanguageCode } from '../App';
-import { fetchDashboardMetrics, type DashboardMetrics } from '../services/dashboardService';
+import { fetchDashboardMetrics, type DashboardBucket, type DashboardMetrics } from '../services/dashboardService';
 
-type DashboardPageProps = {
-  language: LanguageCode;
-};
-
-type EventText = {
+type DashboardCopy = {
+  eyebrow: string;
   title: string;
   subtitle: string;
-  dateLabel: string;
-  peopleLabel: string;
-  cta: string;
+  createFamily: string;
+  exploreTree: string;
+  loading: string;
+  unavailable: string;
+  retry: string;
+  emptyTitle: string;
+  emptyDescription: string;
+  upcoming: string;
+  noUpcoming: string;
+  families: string;
+  members: string;
+  generations: string;
+  milestones: string;
+  quickLinks: string;
 };
 
-const copy: Record<LanguageCode, {
-  heroTitle: string;
-  heroSubtitle: string;
-  todayBadge: string;
-  loadingText: string;
-  fallbackText: string;
-  cards: {
-    birthday: EventText;
-    wedding: EventText;
-    outing: EventText;
-    functions: EventText;
-  };
-}> = {
+const copy: Record<LanguageCode, DashboardCopy> = {
   en: {
-    heroTitle: 'Family Moments Dashboard',
-    heroSubtitle: 'Stay ahead of celebrations and keep every meaningful event visible for your whole family.',
-    todayBadge: 'Today Highlights',
-    loadingText: 'Loading live family event insights...',
-    fallbackText: 'Live metrics are unavailable right now. Login and check backend API status.',
-    cards: {
-      birthday: {
-        title: 'Birthday Anniversaries',
-        subtitle: 'Celebrate members with upcoming birthdays in the next 14 days.',
-        dateLabel: 'Upcoming',
-        peopleLabel: 'Members',
-        cta: 'Prepare Wishes'
-      },
-      wedding: {
-        title: 'Wedding Anniversaries',
-        subtitle: 'Track couples and milestones to plan greetings and family meetups.',
-        dateLabel: 'This Month',
-        peopleLabel: 'Couples',
-        cta: 'Plan Celebration'
-      },
-      outing: {
-        title: 'Family Outing',
-        subtitle: 'Coordinate next trip with preferred venues, travel slots, and attendees.',
-        dateLabel: 'Next Trip',
-        peopleLabel: 'Participants',
-        cta: 'View Itinerary'
-      },
-      functions: {
-        title: 'Family Functions',
-        subtitle: 'Manage puja, naming ceremony, reunion, and custom family events.',
-        dateLabel: 'Scheduled',
-        peopleLabel: 'Events',
-        cta: 'Open Calendar'
-      }
-    }
+    eyebrow: 'YOUR FAMILY, IN ONE PLACE',
+    title: 'A lifetime of stories, brought together.',
+    subtitle: 'A private space to preserve the people, places and moments that make your family yours.',
+    createFamily: 'Create a family',
+    exploreTree: 'Explore the tree',
+    loading: 'Gathering your family overview…',
+    unavailable: 'We couldn’t load your family data. Check your connection and try again.',
+    retry: 'Try again',
+    emptyTitle: 'Your family archive starts here',
+    emptyDescription: 'Create a family to begin preserving its people, stories and milestones. You can invite relatives as your archive grows.',
+    upcoming: 'Coming up',
+    noUpcoming: 'No upcoming milestones yet. Add a birthday, anniversary or family gathering to keep everyone in the loop.',
+    families: 'Families',
+    members: 'Family members',
+    generations: 'Generations',
+    milestones: 'Upcoming milestones',
+    quickLinks: 'Explore your archive'
   },
   ta: {
-    heroTitle: 'குடும்ப நிகழ்வுகள் டாஷ்போர்டு',
-    heroSubtitle: 'வரவிருக்கும் கொண்டாட்டங்களை முன்னதாக அறிந்து குடும்பத்தின் முக்கிய நிகழ்வுகளை ஒரே இடத்தில் கண்காணிக்கவும்.',
-    todayBadge: 'இன்றைய முக்கியங்கள்',
-    loadingText: 'நிகழ்நேர குடும்ப தரவுகள் ஏற்றப்படுகிறது...',
-    fallbackText: 'நிகழ்நேர அளவைகள் தற்போது கிடைக்கவில்லை. உள்நுழைந்து API நிலையை சரிபார்க்கவும்.',
-    cards: {
-      birthday: {
-        title: 'பிறந்தநாள் நினைவுநாள்',
-        subtitle: 'அடுத்த 14 நாட்களில் வரும் குடும்ப உறுப்பினர்களின் பிறந்தநாள்களைப் பாருங்கள்.',
-        dateLabel: 'வரவிருக்கும்',
-        peopleLabel: 'உறுப்பினர்கள்',
-        cta: 'வாழ்த்து தயாரிக்க'
-      },
-      wedding: {
-        title: 'திருமண ஆண்டு நாள்',
-        subtitle: 'தம்பதிகளின் ஆண்டுவிழாக்களை கண்காணித்து கொண்டாட்டத்தை திட்டமிடுங்கள்.',
-        dateLabel: 'இந்த மாதம்',
-        peopleLabel: 'தம்பதிகள்',
-        cta: 'கொண்டாட்டம் திட்டமிட'
-      },
-      outing: {
-        title: 'குடும்ப சுற்றுலா',
-        subtitle: 'அடுத்த பயணத்திற்கான இடம், தேதி, பங்கேற்பாளர்களை ஒருங்கிணைக்கவும்.',
-        dateLabel: 'அடுத்த பயணம்',
-        peopleLabel: 'பங்கேற்பாளர்கள்',
-        cta: 'பயண திட்டம்'
-      },
-      functions: {
-        title: 'குடும்ப விழாக்கள்',
-        subtitle: 'பூஜை, பெயரிடும் விழா, சந்திப்பு போன்ற நிகழ்வுகளை நிர்வகிக்கவும்.',
-        dateLabel: 'திட்டமிடப்பட்டது',
-        peopleLabel: 'நிகழ்வுகள்',
-        cta: 'காலண்டர் திறக்க'
-      }
-    }
+    eyebrow: 'உங்கள் குடும்பம், ஒரே இடத்தில்',
+    title: 'தலைமுறைகளின் கதைகளை ஒன்றாகச் சேருங்கள்.',
+    subtitle: 'உங்கள் குடும்பத்தின் மனிதர்கள், இடங்கள் மற்றும் நினைவுகளைப் பாதுகாக்கும் தனிப்பட்ட இடம்.',
+    createFamily: 'குடும்பத்தை உருவாக்கு',
+    exploreTree: 'குடும்ப மரத்தைப் பார்',
+    loading: 'குடும்ப விவரங்கள் ஏற்றப்படுகின்றன…',
+    unavailable: 'குடும்பத் தரவை ஏற்ற முடியவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.',
+    retry: 'மீண்டும் முயற்சி',
+    emptyTitle: 'உங்கள் குடும்ப ஆவணத்தை இங்கே தொடங்குங்கள்',
+    emptyDescription: 'குடும்ப உறுப்பினர்கள், கதைகள் மற்றும் முக்கிய நிகழ்வுகளைப் பாதுகாக்க குடும்பத்தை உருவாக்குங்கள்.',
+    upcoming: 'வரவிருப்பவை',
+    noUpcoming: 'வரவிருக்கும் நிகழ்வுகள் இல்லை. பிறந்தநாள் அல்லது குடும்பச் சந்திப்பைச் சேர்க்கவும்.',
+    families: 'குடும்பங்கள்',
+    members: 'குடும்ப உறுப்பினர்கள்',
+    generations: 'தலைமுறைகள்',
+    milestones: 'வரவிருக்கும் நிகழ்வுகள்',
+    quickLinks: 'உங்கள் ஆவணத்தைப் பாருங்கள்'
   },
   hi: {
-    heroTitle: 'फैमिली मोमेंट्स डैशबोर्ड',
-    heroSubtitle: 'आने वाले समारोह पहले से देखें और पूरे परिवार के महत्वपूर्ण कार्यक्रम एक जगह संभालें।',
-    todayBadge: 'आज की मुख्य बातें',
-    loadingText: 'लाइव पारिवारिक डेटा लोड हो रहा है...',
-    fallbackText: 'लाइव मेट्रिक्स अभी उपलब्ध नहीं हैं। लॉगिन करें और API स्थिति जांचें।',
-    cards: {
-      birthday: {
-        title: 'जन्मदिन वर्षगांठ',
-        subtitle: 'अगले 14 दिनों में आने वाले परिवार के जन्मदिन ट्रैक करें।',
-        dateLabel: 'आगामी',
-        peopleLabel: 'सदस्य',
-        cta: 'शुभकामनाएं तैयार करें'
-      },
-      wedding: {
-        title: 'विवाह वर्षगांठ',
-        subtitle: 'युगल और माइलस्टोन ट्रैक करें ताकि समय पर बधाई और मिलन हो सके।',
-        dateLabel: 'इस महीने',
-        peopleLabel: 'युगल',
-        cta: 'समारोह प्लान करें'
-      },
-      outing: {
-        title: 'फैमिली आउटिंग',
-        subtitle: 'अगली यात्रा के लिए स्थान, समय और प्रतिभागियों का समन्वय करें।',
-        dateLabel: 'अगली यात्रा',
-        peopleLabel: 'प्रतिभागी',
-        cta: 'यात्रा देखें'
-      },
-      functions: {
-        title: 'पारिवारिक कार्यक्रम',
-        subtitle: 'पूजा, नामकरण, री-यूनियन और अन्य कार्यक्रमों को व्यवस्थित करें।',
-        dateLabel: 'निर्धारित',
-        peopleLabel: 'कार्यक्रम',
-        cta: 'कैलेंडर खोलें'
-      }
-    }
+    eyebrow: 'आपका परिवार, एक जगह',
+    title: 'पीढ़ियों की कहानियों को साथ संजोएँ।',
+    subtitle: 'अपने परिवार के लोगों, स्थानों और यादों को सहेजने की एक निजी जगह।',
+    createFamily: 'परिवार बनाएँ',
+    exploreTree: 'वंश-वृक्ष देखें',
+    loading: 'परिवार का विवरण लोड हो रहा है…',
+    unavailable: 'परिवार का डेटा लोड नहीं हो सका। कनेक्शन जाँचकर फिर कोशिश करें।',
+    retry: 'फिर कोशिश करें',
+    emptyTitle: 'आपका पारिवारिक संग्रह यहाँ से शुरू होता है',
+    emptyDescription: 'लोगों, कहानियों और खास पलों को सहेजने के लिए परिवार बनाएँ।',
+    upcoming: 'आने वाले कार्यक्रम',
+    noUpcoming: 'अभी कोई कार्यक्रम नहीं है। जन्मदिन या पारिवारिक मिलन जोड़ें।',
+    families: 'परिवार',
+    members: 'परिवार के सदस्य',
+    generations: 'पीढ़ियाँ',
+    milestones: 'आने वाले अवसर',
+    quickLinks: 'अपना संग्रह देखें'
   }
 };
 
@@ -177,227 +143,269 @@ const locales: Record<LanguageCode, string> = {
 };
 
 function localizeMetricDate(value: string, language: LanguageCode): string {
-  if (value === '--') {
-    return value;
-  }
-
+  if (value === '--') return value;
   const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return value;
-  }
-
-  return parsed.toLocaleDateString(locales[language], { day: '2-digit', month: 'short' });
+  return Number.isNaN(parsed.getTime())
+    ? value
+    : parsed.toLocaleDateString(locales[language], { day: 'numeric', month: 'short' });
 }
 
-export default function DashboardPage({ language }: DashboardPageProps) {
+export default function DashboardPage({ language }: { language: LanguageCode }) {
   const text = copy[language];
   const [metrics, setMetrics] = useState<DashboardMetrics>(emptyMetrics);
   const [loading, setLoading] = useState(true);
-  const [dataIssue, setDataIssue] = useState(false);
+  const [dataError, setDataError] = useState(false);
+  const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
     let active = true;
 
-    const load = async () => {
+    const loadMetrics = async () => {
       setLoading(true);
-      const next = await fetchDashboardMetrics();
-
-      if (!active) {
-        return;
+      setDataError(false);
+      try {
+        const nextMetrics = await fetchDashboardMetrics();
+        if (active) setMetrics(nextMetrics);
+      } catch {
+        if (active) setDataError(true);
+      } finally {
+        if (active) setLoading(false);
       }
-
-      setMetrics(next);
-      setDataIssue(next.totalFamilyMembers === 0 && next.birthday.count === 0 && next.wedding.count === 0 && next.outing.count === 0 && next.functions.count === 0);
-      setLoading(false);
     };
 
-    load();
+    void loadMetrics();
+    return () => { active = false; };
+  }, [reloadCount]);
 
-    return () => {
-      active = false;
-    };
-  }, []);
+  const eventCount = metrics.birthday.count + metrics.wedding.count + metrics.outing.count + metrics.functions.count;
+  const hasFamilyData = metrics.families > 0 || metrics.totalFamilyMembers > 0;
+  const dateLabel = new Date().toLocaleDateString(locales[language], {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long'
+  });
 
-  const localizedMetrics = useMemo(
-    () => ({
-      birthday: { ...metrics.birthday, date: localizeMetricDate(metrics.birthday.date, language) },
-      wedding: { ...metrics.wedding, date: localizeMetricDate(metrics.wedding.date, language) },
-      outing: { ...metrics.outing, date: localizeMetricDate(metrics.outing.date, language) },
-      functions: { ...metrics.functions, date: localizeMetricDate(metrics.functions.date, language) }
-    }),
-    [language, metrics]
-  );
+  const eventHighlights = [
+    { title: 'Birthdays', count: metrics.birthday.count, date: metrics.birthday.date, icon: <CakeRounded />, tone: 'rose' },
+    { title: 'Anniversaries', count: metrics.wedding.count, date: metrics.wedding.date, icon: <FavoriteRounded />, tone: 'clay' },
+    { title: 'Family outings', count: metrics.outing.count, date: metrics.outing.date, icon: <ParkRounded />, tone: 'green' },
+    { title: 'Family events', count: metrics.functions.count, date: metrics.functions.date, icon: <CelebrationRounded />, tone: 'gold' }
+  ];
 
   return (
-    <Stack spacing={3}>
-      <Paper
-        elevation={0}
-        className="dashboard-hero"
-        sx={{ p: { xs: 3, md: 4 }, borderRadius: 4, border: '1px solid rgba(4,93,86,0.15)' }}
-      >
-        <Stack spacing={1.5}>
-          <Chip label={text.todayBadge} icon={<CelebrationIcon />} sx={{ width: 'fit-content', fontWeight: 700 }} color="secondary" />
-          <Typography variant="h4" sx={{ fontFamily: 'Merriweather, serif', fontWeight: 700 }}>
-            {text.heroTitle}
-          </Typography>
-          <Typography sx={{ maxWidth: 760, opacity: 0.9 }}>{text.heroSubtitle}</Typography>
-        </Stack>
+    <Stack spacing={{ xs: 3, md: 4 }} className="dashboard-page">
+      <Paper elevation={0} className="dashboard-hero">
+        <Box className="dashboard-hero-copy">
+          <Typography className="dashboard-eyebrow">{text.eyebrow}</Typography>
+          <Typography component="h1" className="dashboard-title">{text.title}</Typography>
+          <Typography className="dashboard-subtitle">{text.subtitle}</Typography>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} className="dashboard-hero-actions">
+            <Button component={Link} to="/families" variant="contained" startIcon={<AddRounded />} className="hero-primary-action">
+              {text.createFamily}
+            </Button>
+            <Button component={Link} to="/tree" variant="outlined" endIcon={<ArrowForwardRounded />} className="hero-secondary-action">
+              {text.exploreTree}
+            </Button>
+          </Stack>
+        </Box>
+        <Box className="dashboard-hero-art" aria-hidden="true">
+          <Box className="hero-orbit hero-orbit-outer" />
+          <Box className="hero-orbit hero-orbit-inner" />
+          <Box className="hero-icon-disc"><AccountTreeRounded /></Box>
+          <Box className="hero-art-note">
+            <AutoStoriesRounded />
+            <Typography variant="caption">Every generation, connected</Typography>
+          </Box>
+        </Box>
+        <Typography className="dashboard-date">{dateLabel}</Typography>
       </Paper>
 
-      {loading ? (
-        <Stack direction="row" spacing={1.5} alignItems="center">
-          <CircularProgress size={22} />
-          <Typography>{text.loadingText}</Typography>
-        </Stack>
-      ) : null}
-
-      {!loading && dataIssue ? (
-        <Alert severity="info" variant="outlined">{text.fallbackText}</Alert>
-      ) : null}
-
-      {!loading && (
-        <>
-          <Grid2 container spacing={2}>
-            <SummaryTile label="Total Family Members" value={metrics.totalFamilyMembers} />
-            <SummaryTile label="Living Members" value={metrics.livingMembers} />
-            <SummaryTile label="Deceased Members" value={metrics.deceasedMembers} />
-            <SummaryTile label="Generations" value={metrics.generations} />
-            <SummaryTile label="Countries" value={metrics.countries} />
-            <SummaryTile label="Cities" value={metrics.cities} />
-          </Grid2>
-          <Grid2 container spacing={2}>
-            <Grid2 size={{ xs: 12, md: 6 }}><DashboardChart title="Members by Generation" buckets={metrics.membersByGeneration} color="#1976d2" /></Grid2>
-            <Grid2 size={{ xs: 12, md: 6 }}><DashboardChart title="Members by Gender" buckets={metrics.membersByGender} color="#c2185b" /></Grid2>
-            <Grid2 size={{ xs: 12, md: 6 }}><DashboardChart title="Members by Country" buckets={metrics.membersByCountry} color="#2e7d32" /></Grid2>
-            <Grid2 size={{ xs: 12, md: 6 }}><DashboardChart title="Members by City" buckets={metrics.membersByCity} color="#6a1b9a" /></Grid2>
-            <Grid2 size={{ xs: 12, md: 6 }}><DashboardChart title="Births and Deaths by Year" buckets={[...metrics.birthsByYear.map(item => ({ ...item, label: `Birth ${item.label}` })), ...metrics.deathsByYear.map(item => ({ ...item, label: `Death ${item.label}` }))]} color="#ed6c02" /></Grid2>
-            <Grid2 size={{ xs: 12, md: 6 }}><DashboardChart title="Family Growth" buckets={metrics.familyGrowth} color="#00897b" /></Grid2>
-            <Grid2 size={{ xs: 12, md: 6 }}>
-              <Paper elevation={0} sx={{ p: 2.5, height: '100%', border: '1px solid rgba(4,93,86,0.15)' }}>
-                <Stack spacing={1.5}>
-                  <Typography variant="h6">Migration Map</Typography>
-                  <Typography variant="body2" color="text.secondary">{metrics.migrationMap.length} geocoded family locations</Typography>
-                  <Button component={Link} to="/family-map" variant="outlined">Open Family Map</Button>
-                </Stack>
-              </Paper>
-            </Grid2>
-          </Grid2>
-        </>
+      {dataError && (
+        <Alert
+          severity="warning"
+          action={(
+            <Button color="inherit" size="small" startIcon={<RefreshRounded />} onClick={() => setReloadCount((count) => count + 1)}>
+              {text.retry}
+            </Button>
+          )}
+        >
+          {text.unavailable}
+        </Alert>
       )}
 
-      <Grid2 container spacing={2.5}>
-        <Grid2 size={{ xs: 12, md: 6 }}>
-          <EventCard
-            icon={<CakeIcon color="secondary" />}
-            content={text.cards.birthday}
-            dateValue={localizedMetrics.birthday.date}
-            countValue={localizedMetrics.birthday.count}
-            className="stagger-a"
-          />
+      <Grid2 container spacing={1.75} className="dashboard-stats">
+        <MetricCard label={text.families} value={metrics.families} icon={<FamilyRestroomRounded />} loading={loading || dataError} tone="forest" />
+        <MetricCard label={text.members} value={metrics.totalFamilyMembers} icon={<GroupsRounded />} loading={loading || dataError} tone="sage" />
+        <MetricCard label={text.generations} value={metrics.generations} icon={<Diversity3Rounded />} loading={loading || dataError} tone="clay" />
+        <MetricCard label={text.milestones} value={eventCount} icon={<EventAvailableRounded />} loading={loading || dataError} tone="gold" />
+      </Grid2>
+
+      {!loading && !dataError && !hasFamilyData && (
+        <Paper elevation={0} className="dashboard-empty">
+          <Avatar className="empty-icon"><FamilyRestroomRounded /></Avatar>
+          <Box className="empty-copy">
+            <Typography component="h2" variant="h5">{text.emptyTitle}</Typography>
+            <Typography color="text.secondary">{text.emptyDescription}</Typography>
+          </Box>
+          <Button component={Link} to="/families" variant="contained" endIcon={<ArrowForwardRounded />}>
+            {text.createFamily}
+          </Button>
+        </Paper>
+      )}
+
+      {loading && (
+        <Stack direction="row" spacing={1.25} alignItems="center" className="dashboard-loading">
+          <CircularProgress size={18} />
+          <Typography variant="body2" color="text.secondary">{text.loading}</Typography>
+        </Stack>
+      )}
+
+      <Grid2 container spacing={2.25} alignItems="stretch">
+        <Grid2 size={{ xs: 12, lg: 7 }}>
+          <Paper elevation={0} className="dashboard-panel" sx={{ height: '100%' }}>
+            <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2} className="panel-heading">
+              <Box>
+                <Typography className="panel-eyebrow">FAMILY MOMENTS</Typography>
+                <Typography component="h2" variant="h5">{text.upcoming}</Typography>
+              </Box>
+              <Button component={Link} to="/calendar" endIcon={<ArrowForwardRounded />} className="panel-link">
+                Open calendar
+              </Button>
+            </Stack>
+            {eventHighlights.some((event) => event.count > 0) ? (
+              <Stack divider={<Box className="event-divider" />} className="event-list">
+                {eventHighlights.filter((event) => event.count > 0).map((event) => (
+                  <Stack key={event.title} direction="row" spacing={1.5} alignItems="center" className="event-row">
+                    <Avatar className={`event-icon tone-${event.tone}`}>{event.icon}</Avatar>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography fontWeight={600}>{event.title}</Typography>
+                      <Typography variant="body2" color="text.secondary">{localizeMetricDate(event.date, language)}</Typography>
+                    </Box>
+                    <Chip size="small" label={`${event.count} ${event.count === 1 ? 'event' : 'events'}`} className="event-count" />
+                  </Stack>
+                ))}
+              </Stack>
+            ) : (
+              <Box className="events-empty">
+                <CalendarMonthRounded />
+                <Typography variant="body2" color="text.secondary">
+                  {dataError
+                    ? 'Upcoming milestones will appear once your archive is connected.'
+                    : hasFamilyData
+                      ? text.noUpcoming
+                      : 'Your family’s birthdays and milestones will appear here.'}
+                </Typography>
+                <Button component={Link} to="/calendar" size="small" endIcon={<ArrowForwardRounded />}>
+                  Plan a family moment
+                </Button>
+              </Box>
+            )}
+          </Paper>
         </Grid2>
-        <Grid2 size={{ xs: 12, md: 6 }}>
-          <EventCard
-            icon={<FavoriteIcon color="secondary" />}
-            content={text.cards.wedding}
-            dateValue={localizedMetrics.wedding.date}
-            countValue={localizedMetrics.wedding.count}
-            className="stagger-b"
-          />
-        </Grid2>
-        <Grid2 size={{ xs: 12, md: 6 }}>
-          <EventCard
-            icon={<ParkIcon color="secondary" />}
-            content={text.cards.outing}
-            dateValue={localizedMetrics.outing.date}
-            countValue={localizedMetrics.outing.count}
-            className="stagger-c"
-          />
-        </Grid2>
-        <Grid2 size={{ xs: 12, md: 6 }}>
-          <EventCard
-            icon={<PeopleIcon color="secondary" />}
-            content={text.cards.functions}
-            dateValue={localizedMetrics.functions.date}
-            countValue={localizedMetrics.functions.count}
-            className="stagger-d"
-          />
+
+        <Grid2 size={{ xs: 12, lg: 5 }}>
+          <Paper elevation={0} className="dashboard-panel snapshot-panel" sx={{ height: '100%' }}>
+            <Stack direction="row" spacing={1.25} alignItems="center" className="panel-heading">
+              <Avatar className="snapshot-icon"><AccountTreeRounded /></Avatar>
+              <Box>
+                <Typography className="panel-eyebrow">AT A GLANCE</Typography>
+                <Typography component="h2" variant="h5">Your family snapshot</Typography>
+              </Box>
+            </Stack>
+            {metrics.membersByGeneration.length > 0 ? (
+              <GenerationBars buckets={metrics.membersByGeneration} />
+            ) : (
+              <Box className="snapshot-empty">
+                <Typography variant="body2" color="text.secondary">
+                  {dataError
+                    ? 'Your family snapshot will appear once your archive is connected.'
+                    : hasFamilyData
+                      ? 'As your family tree grows, a generation-by-generation view will take shape here.'
+                      : 'Build your first tree to see how your family spans generations.'}
+                </Typography>
+                <Button component={Link} to="/tree" size="small" endIcon={<ArrowForwardRounded />}>
+                  View family tree
+                </Button>
+              </Box>
+            )}
+          </Paper>
         </Grid2>
       </Grid2>
+
+      <Box>
+        <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ mb: 1.5 }}>
+          <Box>
+            <Typography className="panel-eyebrow">MAKE IT YOURS</Typography>
+            <Typography component="h2" variant="h5">{text.quickLinks}</Typography>
+          </Box>
+        </Stack>
+        <Grid2 container spacing={1.5}>
+          <QuickLink title="Family tree" description="See how everyone connects" to="/tree" icon={<AccountTreeRounded />} />
+          <QuickLink title="People & profiles" description="Remember every family member" to="/persons" icon={<GroupsRounded />} />
+          <QuickLink title="Stories & timeline" description="Keep life’s moments in order" to="/timeline" icon={<TimelineRounded />} />
+          <QuickLink title="Places & origins" description="Explore the places you share" to="/family-map" icon={<LocationOnRounded />} />
+        </Grid2>
+      </Box>
     </Stack>
   );
 }
 
-function SummaryTile({ label, value }: { label: string; value: number }) {
+function MetricCard({
+  label,
+  value,
+  icon,
+  loading,
+  tone
+}: {
+  label: string;
+  value: number;
+  icon: ReactNode;
+  loading: boolean;
+  tone: string;
+}) {
   return (
-    <Grid2 size={{ xs: 12, sm: 6, md: 2.4 }}>
-      <Paper elevation={0} sx={{ p: 2, height: '100%', border: '1px solid rgba(4,93,86,0.15)' }}>
-        <Typography variant="body2" color="text.secondary">{label}</Typography>
-        <Typography variant="h4" sx={{ fontWeight: 700 }}>{value}</Typography>
+    <Grid2 size={{ xs: 6, md: 3 }}>
+      <Paper elevation={0} className="metric-card">
+        <Avatar className={`metric-icon tone-${tone}`}>{icon}</Avatar>
+        <Typography className="metric-value">{loading ? '—' : value.toLocaleString()}</Typography>
+        <Typography className="metric-label">{label}</Typography>
       </Paper>
     </Grid2>
   );
 }
 
-function DashboardChart({ title, buckets, color }: { title: string; buckets: DashboardMetrics['membersByGeneration']; color: string }) {
-  const max = Math.max(...buckets.map(bucket => bucket.count), 1);
+function GenerationBars({ buckets }: { buckets: DashboardBucket[] }) {
+  const visibleBuckets = buckets.slice(0, 5);
+  const maxValue = Math.max(...visibleBuckets.map((bucket) => bucket.count), 1);
+
   return (
-    <Paper elevation={0} sx={{ p: 2.5, minHeight: 190, border: '1px solid rgba(4,93,86,0.15)' }}>
-      <Typography variant="h6" sx={{ mb: 1.5 }}>{title}</Typography>
-      {buckets.length === 0 ? <Typography variant="body2" color="text.secondary">No data available</Typography> : (
-        <Stack spacing={1}>
-          {buckets.slice(0, 10).map((bucket) => (
-            <Stack key={bucket.label} direction="row" spacing={1} alignItems="center">
-              <Typography variant="caption" sx={{ width: 92, overflow: 'hidden', textOverflow: 'ellipsis' }}>{bucket.label}</Typography>
-              <Box sx={{ flex: 1, height: 12, bgcolor: 'action.hover' }}>
-                <Box sx={{ width: `${(bucket.count / max) * 100}%`, height: '100%', bgcolor: color }} />
-              </Box>
-              <Typography variant="caption" sx={{ width: 24, textAlign: 'right' }}>{bucket.count}</Typography>
-            </Stack>
-          ))}
-        </Stack>
-      )}
-    </Paper>
+    <Stack spacing={1.5} className="generation-bars">
+      {visibleBuckets.map((bucket) => (
+        <Box key={bucket.label}>
+          <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.6 }}>
+            <Typography variant="body2">{bucket.label}</Typography>
+            <Typography variant="body2" fontWeight={700}>{bucket.count}</Typography>
+          </Stack>
+          <Box className="generation-track">
+            <Box className="generation-fill" sx={{ width: `${(bucket.count / maxValue) * 100}%` }} />
+          </Box>
+        </Box>
+      ))}
+    </Stack>
   );
 }
 
-type EventCardProps = {
-  icon: ReactNode;
-  content: EventText;
-  dateValue: string;
-  countValue: number;
-  className: string;
-};
-
-function EventCard({ icon, content, dateValue, countValue, className }: EventCardProps) {
+function QuickLink({ title, description, to, icon }: { title: string; description: string; to: string; icon: ReactNode }) {
   return (
-    <Paper
-      elevation={0}
-      className={className}
-      sx={{
-        p: 2.5,
-        borderRadius: 3,
-        border: '1px solid rgba(4,93,86,0.15)',
-        background: 'linear-gradient(140deg, rgba(255,253,247,0.9), rgba(232,247,243,0.9))'
-      }}
-    >
-      <Stack spacing={2}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center">
-          <Box>{icon}</Box>
-          <Chip label={content.cta} size="small" variant="outlined" />
-        </Stack>
-        <Typography variant="h6" sx={{ fontWeight: 700 }}>{content.title}</Typography>
-        <Typography variant="body2" sx={{ opacity: 0.85 }}>{content.subtitle}</Typography>
-        <Stack direction="row" spacing={3}>
-          <Box>
-            <Typography variant="caption" sx={{ opacity: 0.75 }}>{content.dateLabel}</Typography>
-            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{dateValue}</Typography>
-          </Box>
-          <Box>
-            <Typography variant="caption" sx={{ opacity: 0.75 }}>{content.peopleLabel}</Typography>
-            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{countValue}</Typography>
-          </Box>
-        </Stack>
-      </Stack>
-    </Paper>
+    <Grid2 size={{ xs: 12, sm: 6, xl: 3 }}>
+      <Paper component={Link} to={to} elevation={0} className="quick-link">
+        <Avatar className="quick-link-icon">{icon}</Avatar>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography fontWeight={700}>{title}</Typography>
+          <Typography variant="body2" color="text.secondary">{description}</Typography>
+        </Box>
+        <ArrowForwardRounded className="quick-link-arrow" />
+      </Paper>
+    </Grid2>
   );
 }

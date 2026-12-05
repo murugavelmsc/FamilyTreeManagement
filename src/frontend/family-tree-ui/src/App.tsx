@@ -1,104 +1,165 @@
-import { AppBar, Box, Button, CircularProgress, Container, Menu, MenuItem, Select, Stack, Toolbar, Typography } from '@mui/material';
+import {
+  AccountTreeRounded,
+  AdminPanelSettingsRounded,
+  CalendarMonthRounded,
+  DescriptionRounded,
+  Diversity3Rounded,
+  FamilyRestroomRounded,
+  FavoriteRounded,
+  FolderSharedRounded,
+  GroupsRounded,
+  ImportExportRounded,
+  InsightsRounded,
+  LocationOnRounded,
+  LogoutRounded,
+  MapRounded,
+  MenuRounded,
+  NotificationsRounded,
+  PhotoLibraryRounded,
+  SearchRounded,
+  SpaceDashboardRounded,
+  TimelineRounded,
+} from '@mui/icons-material';
+import {
+  AppBar,
+  Avatar,
+  Box,
+  Button,
+  CircularProgress,
+  Divider,
+  Drawer,
+  IconButton,
+  List,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  MenuItem,
+  Select,
+  Stack,
+  Toolbar,
+  Tooltip,
+  Typography,
+  useMediaQuery,
+  useTheme
+} from '@mui/material';
 import type { SelectChangeEvent } from '@mui/material';
-import { useEffect, useMemo, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import { Link, Navigate, Route, Routes } from 'react-router-dom';
-import LoginPage from './pages/LoginPage';
-import DashboardPage from './pages/DashboardPage';
-import FamilyManagementPage from './pages/FamilyManagementPage';
-import PersonManagementPage from './pages/PersonManagementPage';
-import RelationshipManagementPage from './pages/RelationshipManagementPage';
-import FamilyTreePage from './pages/FamilyTreePage';
-import ReportsPage from './pages/ReportsPage';
-import MarriageManagementPage from './pages/MarriageManagementPage';
-import FamilyTimelinePage from './pages/FamilyTimelinePage';
-import MediaGalleryPage from './pages/MediaGalleryPage';
-import LocationManagementPage from './pages/LocationManagementPage';
-import FamilyMapPage from './pages/FamilyMapPage';
-import GlobalSearchPage from './pages/GlobalSearchPage';
-import FamilySharingPage from './pages/FamilySharingPage';
-import ImportExportPage from './pages/ImportExportPage';
-import FamilyCalendarPage from './pages/FamilyCalendarPage';
-import NotificationsPage from './pages/NotificationsPage';
-import DocumentManagementPage from './pages/DocumentManagementPage';
-import GenerationManagementPage from './pages/GenerationManagementPage';
-import AdministrationPage from './pages/AdministrationPage';
+import type { ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { logout, restoreSession } from './store/authSlice';
 import { AppDispatch, RootState } from './store/store';
+import { useDispatch, useSelector } from 'react-redux';
+
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const FamilyManagementPage = lazy(() => import('./pages/FamilyManagementPage'));
+const PersonManagementPage = lazy(() => import('./pages/PersonManagementPage'));
+const RelationshipManagementPage = lazy(() => import('./pages/RelationshipManagementPage'));
+const FamilyTreePage = lazy(() => import('./pages/FamilyTreePage'));
+const ReportsPage = lazy(() => import('./pages/ReportsPage'));
+const MarriageManagementPage = lazy(() => import('./pages/MarriageManagementPage'));
+const FamilyTimelinePage = lazy(() => import('./pages/FamilyTimelinePage'));
+const MediaGalleryPage = lazy(() => import('./pages/MediaGalleryPage'));
+const LocationManagementPage = lazy(() => import('./pages/LocationManagementPage'));
+const FamilyMapPage = lazy(() => import('./pages/FamilyMapPage'));
+const GlobalSearchPage = lazy(() => import('./pages/GlobalSearchPage'));
+const FamilySharingPage = lazy(() => import('./pages/FamilySharingPage'));
+const ImportExportPage = lazy(() => import('./pages/ImportExportPage'));
+const FamilyCalendarPage = lazy(() => import('./pages/FamilyCalendarPage'));
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
+const DocumentManagementPage = lazy(() => import('./pages/DocumentManagementPage'));
+const GenerationManagementPage = lazy(() => import('./pages/GenerationManagementPage'));
+const AdministrationPage = lazy(() => import('./pages/AdministrationPage'));
 
 export type LanguageCode = 'en' | 'ta' | 'hi';
 
 const languageStorageKey = 'family-tree-language';
+const navigationWidth = 264;
 
 const navText: Record<LanguageCode, { title: string; login: string; language: string }> = {
-  en: {
-    title: 'Family Tree Management',
-    login: 'Login',
-    language: 'Language'
-  },
-  ta: {
-    title: 'குடும்ப மர நிர்வாகம்',
-    login: 'உள்நுழை',
-    language: 'மொழி'
-  },
-  hi: {
-    title: 'फैमिली ट्री प्रबंधन',
-    login: 'लॉगिन',
-    language: 'भाषा'
-  }
+  en: { title: 'Family Tree Management', login: 'Sign in', language: 'Language' },
+  ta: { title: 'குடும்ப மர நிர்வாகம்', login: 'உள்நுழை', language: 'மொழி' },
+  hi: { title: 'फैमिली ट्री प्रबंधन', login: 'लॉगिन', language: 'भाषा' }
 };
 
 type NavigationItem = {
   label: string;
-  path?: string;
-  available?: boolean;
+  path: string;
+  icon: ReactNode;
 };
 
-const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
+const navigationSections: Array<{ label: string; items: NavigationItem[] }> = [
   {
-    label: 'My Families',
+    label: 'YOUR FAMILY',
     items: [
-      { label: 'Family Tree', path: '/tree', available: true },
-      { label: 'Members', path: '/persons', available: true },
-      { label: 'Generations', path: '/generations', available: true },
-      { label: 'Relationships', path: '/relationships', available: true },
-      { label: 'Events', path: '/timeline', available: true },
-      { label: 'Timeline', path: '/timeline', available: true },
-      { label: 'Photos', path: '/media', available: true },
-      { label: 'Documents', path: '/documents', available: true },
-      { label: 'Locations', path: '/locations', available: true },
-      { label: 'Family Map', path: '/family-map', available: true },
-      { label: 'Reports', path: '/reports', available: true },
-      { label: 'Import / Export', path: '/import-export', available: true }
+      { label: 'Overview', path: '/dashboard', icon: <SpaceDashboardRounded /> },
+      { label: 'Family tree', path: '/tree', icon: <AccountTreeRounded /> },
+      { label: 'Families', path: '/families', icon: <FamilyRestroomRounded /> },
+      { label: 'Members', path: '/persons', icon: <GroupsRounded /> },
+      { label: 'Relationships', path: '/relationships', icon: <Diversity3Rounded /> },
+      { label: 'Marriages', path: '/marriages', icon: <FavoriteRounded /> },
+      { label: 'Generations', path: '/generations', icon: <AccountTreeRounded /> }
     ]
   },
-  { label: 'Administration', items: [{ label: 'Users', path: '/administration', available: true }, { label: 'Roles', path: '/administration', available: true }, { label: 'Permissions', path: '/administration', available: true }, { label: 'Relationship Types', path: '/administration', available: true }, { label: 'Event Types', path: '/administration', available: true }, { label: 'Settings', path: '/administration', available: true }] }
+  {
+    label: 'MEMORIES & PLACES',
+    items: [
+      { label: 'Timeline', path: '/timeline', icon: <TimelineRounded /> },
+      { label: 'Calendar', path: '/calendar', icon: <CalendarMonthRounded /> },
+      { label: 'Locations', path: '/locations', icon: <LocationOnRounded /> },
+      { label: 'Family map', path: '/family-map', icon: <MapRounded /> },
+      { label: 'Photos & media', path: '/media', icon: <PhotoLibraryRounded /> },
+      { label: 'Documents', path: '/documents', icon: <DescriptionRounded /> }
+    ]
+  },
+  {
+    label: 'TOOLS',
+    items: [
+      { label: 'Reports', path: '/reports', icon: <InsightsRounded /> },
+      { label: 'Search', path: '/search', icon: <SearchRounded /> },
+      { label: 'Family sharing', path: '/sharing', icon: <FolderSharedRounded /> },
+      { label: 'Import & export', path: '/import-export', icon: <ImportExportRounded /> },
+      { label: 'Notifications', path: '/notifications', icon: <NotificationsRounded /> },
+      { label: 'Administration', path: '/administration', icon: <AdminPanelSettingsRounded /> }
+    ]
+  }
 ];
 
 export default function App() {
   const dispatch = useDispatch<AppDispatch>();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const theme = useTheme();
+  const isDesktop = useMediaQuery(theme.breakpoints.up('lg'));
   const { token, email, initialized } = useSelector((state: RootState) => state.auth);
-
-  useEffect(() => {
-    // The access token is kept in memory only; restore it from the refresh cookie after a reload.
-    void dispatch(restoreSession());
-  }, [dispatch]);
   const [language, setLanguage] = useState<LanguageCode>(() => {
     const saved = localStorage.getItem(languageStorageKey);
-    if (saved === 'ta' || saved === 'hi' || saved === 'en') {
-      return saved;
-    }
-
-    return 'en';
+    return saved === 'ta' || saved === 'hi' || saved === 'en' ? saved : 'en';
   });
-  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
-  const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [compactMode, setCompactMode] = useState(() => localStorage.getItem('family-tree-compact') === 'true');
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const text = useMemo(() => navText[language], [language]);
+  const activeItem = navigationSections.flatMap((section) => section.items).find((item) => item.path === location.pathname);
+  const pageTitle = activeItem?.label ?? (location.pathname === '/login' ? text.login : text.title);
+
+  useEffect(() => {
+    void dispatch(restoreSession());
+  }, [dispatch]);
 
   useEffect(() => {
     localStorage.setItem(languageStorageKey, language);
   }, [language]);
+
+  useEffect(() => {
+    const handleSearchShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        navigate('/search');
+      }
+    };
+    window.addEventListener('keydown', handleSearchShortcut);
+    return () => window.removeEventListener('keydown', handleSearchShortcut);
+  }, [navigate]);
 
   useEffect(() => {
     const syncCompactMode = () => setCompactMode(localStorage.getItem('family-tree-compact') === 'true');
@@ -114,118 +175,158 @@ export default function App() {
     setLanguage(event.target.value as LanguageCode);
   };
 
-  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>, label: string) => {
-    setMenuAnchor(event.currentTarget);
-    setOpenMenu(label);
-  };
-
-  const closeMenu = () => {
-    setMenuAnchor(null);
-    setOpenMenu(null);
-  };
+  const renderNavigation = () => (
+    <Box className="sidebar-content">
+      <Box className="sidebar-brand">
+        <Box className="brand-mark" aria-hidden="true"><AccountTreeRounded /></Box>
+        <Box>
+          <Typography className="brand-name">Kinship</Typography>
+          <Typography className="brand-caption">FAMILY ARCHIVE</Typography>
+        </Box>
+      </Box>
+      <Divider />
+      <Box className="sidebar-scroll">
+        {navigationSections.map((section) => (
+          <Box key={section.label} className="nav-section">
+            <Typography className="nav-section-label">{section.label}</Typography>
+            <List disablePadding>
+              {section.items.map((item) => (
+                <ListItemButton
+                  key={item.label}
+                  component={Link}
+                  to={item.path}
+                  selected={location.pathname === item.path}
+                  onClick={() => setMobileDrawerOpen(false)}
+                  className="nav-item"
+                >
+                  <ListItemIcon>{item.icon}</ListItemIcon>
+                  <ListItemText primary={item.label} />
+                </ListItemButton>
+              ))}
+            </List>
+          </Box>
+        ))}
+      </Box>
+      <Box className="sidebar-note">
+        <Typography variant="caption" className="sidebar-note-kicker">MADE FOR FAMILIES</Typography>
+        <Typography variant="body2">Keep the stories that bring you together.</Typography>
+      </Box>
+    </Box>
+  );
 
   return (
-    <Box>
-      <AppBar position="sticky" color="transparent" elevation={0} sx={{ backdropFilter: 'blur(8px)' }}>
-        <Toolbar sx={{ gap: 1, py: { xs: 0.75, sm: 1 }, minHeight: { xs: 64, sm: 72 }, flexWrap: { xs: 'wrap', lg: 'nowrap' } }}>
-          <Typography
-            variant="h6"
-            sx={{
-              flexGrow: 1,
-              minWidth: { xs: '100%', lg: 220 },
-              maxWidth: { lg: 310 },
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis'
-            }}
-          >
-            {text.title}
-          </Typography>
-          <Stack
-            direction="row"
-            spacing={compactMode ? 0.25 : 1}
-            alignItems="center"
-            flexWrap="wrap"
-            justifyContent="flex-end"
-            sx={compactMode ? { '& .MuiButton-root': { px: 0.75, minWidth: 'auto', fontSize: '0.75rem' } } : undefined}
-          >
-            <Button component={Link} to="/dashboard" color="inherit">Dashboard</Button>
-            {navigationGroups.map((group) => (
-              <Box key={group.label}>
-                <Button color="inherit" onClick={(event) => handleMenuOpen(event, group.label)} aria-haspopup="menu" aria-expanded={openMenu === group.label ? 'true' : undefined}>
-                  {group.label}
-                </Button>
-                <Menu anchorEl={menuAnchor} open={openMenu === group.label} onClose={closeMenu}>
-                  {group.items.map((item) => (
-                    <MenuItem
-                      key={item.label}
-                      component={item.available ? Link : 'li'}
-                      to={item.available ? item.path : undefined}
-                      disabled={!item.available}
-                      onClick={closeMenu}
-                    >
-                      {item.label}
-                    </MenuItem>
-                  ))}
-                </Menu>
-              </Box>
-            ))}
-            <Button component={Link} to="/search" color="inherit">Search</Button>
-            <Button component={Link} to="/calendar" color="inherit">Family Calendar</Button>
-            {token ? <Button component={Link} to="/notifications" color="inherit">Notifications</Button> : null}
-            <Select
-              size="small"
-              value={language}
-              onChange={handleLanguageChange}
-              sx={{ minWidth: 110, bgcolor: 'rgba(255,255,255,0.8)' }}
-              aria-label={text.language}
+    <Box className={compactMode ? 'app-frame compact-mode' : 'app-frame'}>
+      <AppBar
+        position="fixed"
+        elevation={0}
+        className="app-topbar"
+        sx={{
+          ml: { lg: `${navigationWidth}px` },
+          width: { lg: `calc(100% - ${navigationWidth}px)` }
+        }}
+      >
+        <Toolbar className="topbar-toolbar">
+          {!isDesktop && (
+            <IconButton
+              aria-label="Open navigation"
+              onClick={() => setMobileDrawerOpen(true)}
+              className="mobile-menu-button"
             >
-              <MenuItem value="en">English</MenuItem>
-              <MenuItem value="ta">Tamil</MenuItem>
-              <MenuItem value="hi">Hindi</MenuItem>
-            </Select>
-            {token ? (
-              <>
-                <Button color="inherit" disableRipple>{email ?? 'User'}</Button>
-                <Button variant="contained" onClick={() => dispatch(logout())}>Logout</Button>
-              </>
-            ) : (
-              <Button variant="contained" component={Link} to="/login">{text.login}</Button>
-            )}
-          </Stack>
+              <MenuRounded />
+            </IconButton>
+          )}
+          <Box className="topbar-heading">
+            <Typography variant="overline">FAMILY ARCHIVE</Typography>
+            <Typography variant="subtitle1">{pageTitle}</Typography>
+          </Box>
+          <Box className="topbar-spacer" />
+          <Button
+            component={Link}
+            to="/search"
+            variant="outlined"
+            startIcon={<SearchRounded />}
+            className="topbar-search"
+            aria-label="Search family archive"
+          >
+            <span className="search-label">Search your archive</span>
+            <span className="search-shortcut">Ctrl K</span>
+          </Button>
+          <Select
+            size="small"
+            value={language}
+            onChange={handleLanguageChange}
+            className="language-select"
+            aria-label={text.language}
+          >
+            <MenuItem value="en">EN</MenuItem>
+            <MenuItem value="ta">தமிழ்</MenuItem>
+            <MenuItem value="hi">हिन्दी</MenuItem>
+          </Select>
+          {token ? (
+            <Stack direction="row" spacing={1} alignItems="center" className="account-controls">
+              <Avatar className="account-avatar">{email?.charAt(0).toUpperCase() ?? 'U'}</Avatar>
+              <Typography className="account-email">{email ?? 'Your account'}</Typography>
+              <Tooltip title="Sign out">
+                <IconButton aria-label="Sign out" onClick={() => dispatch(logout())} className="logout-button">
+                  <LogoutRounded />
+                </IconButton>
+              </Tooltip>
+            </Stack>
+          ) : location.pathname !== '/login' ? (
+            <Button component={Link} to="/login" variant="contained" className="topbar-login">
+              {text.login}
+            </Button>
+          ) : null}
         </Toolbar>
       </AppBar>
-      <Container sx={{ py: 4 }} className="page-enter">
-        {!initialized ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-            <CircularProgress aria-label="Restoring your session" />
-          </Box>
-        ) : (
-        <Routes>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/dashboard" element={<DashboardPage language={language} />} />
-          <Route path="/families" element={<FamilyManagementPage />} />
-          <Route path="/persons" element={<PersonManagementPage />} />
-          <Route path="/relationships" element={<RelationshipManagementPage />} />
-          <Route path="/tree" element={<FamilyTreePage />} />
-          <Route path="/reports" element={<ReportsPage />} />
-          <Route path="/marriages" element={<MarriageManagementPage />} />
-          <Route path="/timeline" element={<FamilyTimelinePage />} />
-          <Route path="/calendar" element={<FamilyCalendarPage />} />
-          <Route path="/media" element={<MediaGalleryPage />} />
-          <Route path="/locations" element={<LocationManagementPage />} />
-          <Route path="/family-map" element={<FamilyMapPage />} />
-          <Route path="/search" element={<GlobalSearchPage />} />
-          <Route path="/sharing" element={<FamilySharingPage />} />
-          <Route path="/import-export" element={<ImportExportPage />} />
-          <Route path="/notifications" element={<NotificationsPage />} />
-          <Route path="/documents" element={<DocumentManagementPage />} />
-          <Route path="/generations" element={<GenerationManagementPage />} />
-          <Route path="/administration" element={<AdministrationPage />} />
-        </Routes>
-        )}
-      </Container>
+
+      <Drawer
+        variant={isDesktop ? 'permanent' : 'temporary'}
+        open={isDesktop || mobileDrawerOpen}
+        onClose={() => setMobileDrawerOpen(false)}
+        ModalProps={{ keepMounted: true }}
+        className="app-drawer"
+      >
+        {renderNavigation()}
+      </Drawer>
+
+      <Box component="main" className="app-main">
+        <Box className="app-content page-enter">
+          {!initialized ? (
+            <Box className="route-loading">
+              <CircularProgress size={28} aria-label="Restoring your session" />
+              <Typography variant="body2" color="text.secondary">Preparing your family archive…</Typography>
+            </Box>
+          ) : (
+            <Suspense fallback={<Box className="route-loading"><CircularProgress size={26} aria-label="Loading page" /></Box>}>
+              <Routes>
+                <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/dashboard" element={<DashboardPage language={language} />} />
+                <Route path="/families" element={<FamilyManagementPage />} />
+                <Route path="/persons" element={<PersonManagementPage />} />
+                <Route path="/relationships" element={<RelationshipManagementPage />} />
+                <Route path="/tree" element={<FamilyTreePage />} />
+                <Route path="/reports" element={<ReportsPage />} />
+                <Route path="/marriages" element={<MarriageManagementPage />} />
+                <Route path="/timeline" element={<FamilyTimelinePage />} />
+                <Route path="/calendar" element={<FamilyCalendarPage />} />
+                <Route path="/media" element={<MediaGalleryPage />} />
+                <Route path="/locations" element={<LocationManagementPage />} />
+                <Route path="/family-map" element={<FamilyMapPage />} />
+                <Route path="/search" element={<GlobalSearchPage />} />
+                <Route path="/sharing" element={<FamilySharingPage />} />
+                <Route path="/import-export" element={<ImportExportPage />} />
+                <Route path="/notifications" element={<NotificationsPage />} />
+                <Route path="/documents" element={<DocumentManagementPage />} />
+                <Route path="/generations" element={<GenerationManagementPage />} />
+                <Route path="/administration" element={<AdministrationPage />} />
+                <Route path="*" element={<Navigate to="/dashboard" replace />} />
+              </Routes>
+            </Suspense>
+          )}
+        </Box>
+      </Box>
     </Box>
   );
 }

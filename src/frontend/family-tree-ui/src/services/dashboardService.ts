@@ -40,28 +40,6 @@ export type DashboardMetrics = {
   migrationMap: DashboardLocation[];
 };
 
-const EMPTY_METRICS: DashboardMetrics = {
-  birthday: { date: '--', count: 0 },
-  wedding: { date: '--', count: 0 },
-  outing: { date: '--', count: 0 },
-  functions: { date: '--', count: 0 }
-  , totalFamilyMembers: 0,
-  livingMembers: 0,
-  deceasedMembers: 0,
-  generations: 0,
-  countries: 0,
-  cities: 0,
-  families: 0,
-  membersByGeneration: [],
-  membersByGender: [],
-  membersByCountry: [],
-  membersByCity: [],
-  birthsByYear: [],
-  deathsByYear: [],
-  familyGrowth: [],
-  migrationMap: []
-};
-
 type DashboardMetricApi = {
   date?: string | null;
   count: number;
@@ -97,32 +75,28 @@ function mapMetric(input?: DashboardMetricApi): EventMetric {
 }
 
 export async function fetchDashboardMetrics(): Promise<DashboardMetrics> {
-  try {
-    const response = await apiClient.get<DashboardMetricsApi>('/Dashboard/metrics');
-    const data = response.data;
+  const response = await apiClient.get<DashboardMetricsApi>('/Dashboard/metrics');
+  const data = response.data;
 
-    return {
-      birthday: mapMetric(data.birthday),
-      wedding: mapMetric(data.wedding),
-      outing: mapMetric(data.outing),
-      functions: mapMetric(data.functions)
-      , totalFamilyMembers: data.totalFamilyMembers ?? 0,
-      livingMembers: data.livingMembers ?? 0,
-      deceasedMembers: data.deceasedMembers ?? 0,
-      generations: data.generations ?? 0,
-      countries: data.countries ?? 0,
-      cities: data.cities ?? 0,
-      families: data.families ?? 0,
-      membersByGeneration: data.membersByGeneration ?? [],
-      membersByGender: data.membersByGender ?? [],
-      membersByCountry: data.membersByCountry ?? [],
-      membersByCity: data.membersByCity ?? [],
-      birthsByYear: data.birthsByYear ?? [],
-      deathsByYear: data.deathsByYear ?? [],
-      familyGrowth: data.familyGrowth ?? [],
-      migrationMap: data.migrationMap ?? []
-    };
-  } catch {
-    return EMPTY_METRICS;
-  }
+  return {
+    birthday: mapMetric(data.birthday),
+    wedding: mapMetric(data.wedding),
+    outing: mapMetric(data.outing),
+    functions: mapMetric(data.functions),
+    totalFamilyMembers: data.totalFamilyMembers ?? 0,
+    livingMembers: data.livingMembers ?? 0,
+    deceasedMembers: data.deceasedMembers ?? 0,
+    generations: data.generations ?? 0,
+    countries: data.countries ?? 0,
+    cities: data.cities ?? 0,
+    families: data.families ?? 0,
+    membersByGeneration: data.membersByGeneration ?? [],
+    membersByGender: data.membersByGender ?? [],
+    membersByCountry: data.membersByCountry ?? [],
+    membersByCity: data.membersByCity ?? [],
+    birthsByYear: data.birthsByYear ?? [],
+    deathsByYear: data.deathsByYear ?? [],
+    familyGrowth: data.familyGrowth ?? [],
+    migrationMap: data.migrationMap ?? []
+  };
 }
