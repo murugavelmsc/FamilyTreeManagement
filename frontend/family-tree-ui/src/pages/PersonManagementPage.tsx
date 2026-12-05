@@ -110,7 +110,7 @@ export default function PersonManagementPage() {
         });
         setFamilies(response.data);
       } catch {
-        setMessage('Unable to load families. Please refresh and try again.');
+        setMessage(t("Unable to load families. Please refresh and try again."));
       }
     };
 
@@ -124,7 +124,7 @@ export default function PersonManagementPage() {
       });
       setPersons(response.data);
     } catch {
-      setMessage('Unable to load persons.');
+      setMessage(t("Unable to load persons."));
     }
   };
 
@@ -264,7 +264,7 @@ export default function PersonManagementPage() {
 
   const createPerson = async () => {
     if (!selectedFamily) {
-      setMessage('Please select a family.');
+      setMessage(t("Please select a family."));
       return;
     }
 
