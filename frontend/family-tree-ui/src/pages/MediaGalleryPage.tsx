@@ -37,7 +37,7 @@ export default function MediaGalleryPage() {
   useEffect(() => {
     apiClient.get<FamilyOption[]>('/Families', { params: { pageNumber: 1, pageSize: 500 } })
       .then((response) => setFamilies(response.data ?? []))
-      .catch(() => setMessage('Unable to load families.'));
+      .catch(() => setMessage(t("Unable to load families.")));
   }, []);
 
   useEffect(() => {
@@ -47,12 +47,12 @@ export default function MediaGalleryPage() {
     if (!family) return;
     apiClient.get<PersonOption[]>(`/Persons/family/${family.id}`)
       .then((response) => setPersons(response.data ?? []))
-      .catch(() => setMessage('Unable to load family members.'));
+      .catch(() => setMessage(t("Unable to load family members.")));
   }, [family?.id]);
 
   const loadMedia = async () => {
     if (!family) {
-      setMessage('Choose a family before opening the gallery.');
+      setMessage(t("Choose a family before opening the gallery."));
       return;
     }
     setIsLoading(true);
@@ -61,7 +61,7 @@ export default function MediaGalleryPage() {
       setItems(response.data ?? []);
       setMessage('');
     } catch {
-      setMessage('Unable to load media.');
+      setMessage(t("Unable to load media."));
     } finally {
       setIsLoading(false);
     }
@@ -69,7 +69,7 @@ export default function MediaGalleryPage() {
 
   const uploadMedia = async () => {
     if (!family || !file) {
-      setMessage('Choose a family and a file before uploading.');
+      setMessage(t("Choose a family and a file before uploading."));
       return;
     }
     const formData = new FormData();
@@ -85,9 +85,9 @@ export default function MediaGalleryPage() {
       setFile(null);
       setDescription('');
       await loadMedia();
-      setMessage('Media uploaded successfully.');
+      setMessage(t("Media uploaded successfully."));
     } catch {
-      setMessage('Unable to upload media.');
+      setMessage(t("Unable to upload media."));
     } finally {
       setIsUploading(false);
     }
