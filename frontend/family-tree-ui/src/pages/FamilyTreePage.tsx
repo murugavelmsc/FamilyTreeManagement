@@ -763,7 +763,7 @@ export default function FamilyTreePage() {
       });
       setFamilies(response.data);
     } catch {
-      setMessage('Unable to load families. Please refresh and try again.');
+      setMessage(t("Unable to load families. Please refresh and try again."));
     }
   };
 
@@ -772,7 +772,7 @@ export default function FamilyTreePage() {
     if (!activeFamilyId) {
       setTreeData(fallbackTree);
       setTreeRelationships([]);
-      setMessage('Please select a family name to load tree data.');
+      setMessage(t("Please select a family name to load tree data."));
       return;
     }
 
@@ -791,7 +791,7 @@ export default function FamilyTreePage() {
     } catch {
       setTreeData(fallbackTree);
       setTreeRelationships([]);
-      setMessage('Unable to load tree for the selected family.');
+      setMessage(t("Unable to load tree for the selected family."));
     }
   };
 
@@ -813,7 +813,7 @@ export default function FamilyTreePage() {
 
   const loadFocusedView = async (nextView: TreeView, requestedDepth = generationDepth) => {
     if (!selectedPerson || !selectedFamily) {
-      setMessage('Select a family and person first.');
+      setMessage(t("Select a family and person first."));
       return;
     }
 
@@ -1119,11 +1119,11 @@ export default function FamilyTreePage() {
 
   const addRelatedPerson = async () => {
     if (!selectedFamily || !contextPersonId || !relationshipAction || !newPersonFirstName.trim() || !newPersonLastName.trim()) {
-      setMessage('Enter the new person\'s first and last name.');
+      setMessage(t("Enter the new person's first and last name."));
       return;
     }
     if (relationshipAction.label === 'Add Child' && !secondParentId) {
-      setMessage('Select the child\'s second parent.');
+      setMessage(t("Select the child's second parent."));
       return;
     }
 
