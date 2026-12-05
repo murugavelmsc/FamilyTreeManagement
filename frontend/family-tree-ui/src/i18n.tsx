@@ -62,7 +62,7 @@ const translations: Record<LanguageCode, TranslationMap> = {
     'Enter both email and password.': 'மின்னஞ்சல் மற்றும் கடவுச்சொல் இரண்டையும் உள்ளிடவும்.',
     'Login failed. Verify credentials and API availability.': 'உள்நுழைவு தோல்வியடைந்தது. விவரங்களையும் சேவை இணைப்பையும் சரிபார்க்கவும்.',
     'Hide password': 'கடவுச்சொல்லை மறை',
-    'Show password': 'கடவுச்சொல்லைக் காட்டு'
+    'Show password': 'கடவுச்சொல்லைக் காட்டு',
     "Family Management": "குடும்ப நிர்வாகம்",
     "Person Management": "உறுப்பினர் நிர்வாகம்",
     "Relationship Management": "உறவு நிர்வாகம்",
