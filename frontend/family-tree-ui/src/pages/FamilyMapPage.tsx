@@ -59,12 +59,12 @@ export default function FamilyMapPage() {
   useEffect(() => {
     apiClient.get<FamilyOption[]>('/Families', { params: { pageNumber: 1, pageSize: 500 } })
       .then((response) => setFamilies(response.data ?? []))
-      .catch(() => setMessage('Unable to load your families.'));
+      .catch(() => setMessage(t("Unable to load your families.")));
   }, []);
 
   const loadMap = async () => {
     if (!family) {
-      setMessage('Choose a family to view its locations.');
+      setMessage(t("Choose a family to view its locations."));
       return;
     }
     setIsLoading(true);
@@ -73,7 +73,7 @@ export default function FamilyMapPage() {
       const response = await apiClient.get<LocationItem[]>(`/Locations/family/${family.id}/migration-map`);
       setLocations((response.data ?? []).filter((location) => location.latitude != null && location.longitude != null));
     } catch {
-      setMessage('Unable to load family locations. Please try again.');
+      setMessage(t("Unable to load family locations. Please try again."));
     } finally {
       setIsLoading(false);
     }
