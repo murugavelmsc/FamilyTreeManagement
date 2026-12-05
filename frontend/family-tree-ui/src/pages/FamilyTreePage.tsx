@@ -7,6 +7,7 @@ import dagre from 'dagre';
 import { Background, Controls, Handle, MiniMap, Position, ReactFlow, type Edge, type Node, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import FamilyTreeAlternativeViews, { type FamilyTreeDisplayMode } from '../components/FamilyTreeAlternativeViews';
 import { apiClient } from '../services/apiClient';
 import { getAccessToken } from '../services/tokenStore';
@@ -726,6 +727,7 @@ const GraphPersonNode = ({ data }: NodeProps) => {
 const graphNodeTypes = { person: GraphPersonNode };
 
 export default function FamilyTreePage() {
+  const { t } = useLanguage();
   const [families, setFamilies] = useState<FamilyOption[]>([]);
   const [selectedFamily, setSelectedFamily] = useState<FamilyOption | null>(null);
   const [treeData, setTreeData] = useState<TreeNode[]>(fallbackTree);
@@ -1157,7 +1159,7 @@ export default function FamilyTreePage() {
   };
 
   return (
-    <PageCard title="Family Tree">
+    <PageCard title={t("Family Tree")}>
       <Stack spacing={2}>
         <Box sx={{ border: '1px solid rgba(15,23,42,0.12)', borderRadius: 2, p: 2, background: 'linear-gradient(180deg, rgba(248,250,252,0.95), rgba(255,255,255,1))', boxShadow: '0 10px 25px rgba(15,23,42,0.03)' }}>
           <Stack spacing={1.5}>
