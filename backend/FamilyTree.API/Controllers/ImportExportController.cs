@@ -329,8 +329,13 @@ public class ImportExportController : ControllerBase
         {
             familyNumber++;
             builder.AppendLine($"0 @F{familyNumber}@ FAM");
-            builder.AppendLine($"1 HUSB @{marriage.Person1Id}@");
-            builder.AppendLine($"1 WIFE @{marriage.Person2Id}@");
+            var firstPerson = model.People.FirstOrDefault(person => person.ExternalId == marriage.Person1Id);
+            var secondPerson = model.People.FirstOrDefault(person => person.ExternalId == marriage.Person2Id);
+            var husbandId = firstPerson?.Gender == Gender.Male ? marriage.Person1Id :
+                secondPerson?.Gender == Gender.Male ? marriage.Person2Id : marriage.Person1Id;
+            var wifeId = husbandId == marriage.Person1Id ? marriage.Person2Id : marriage.Person1Id;
+            builder.AppendLine($"1 HUSB @{husbandId}@");
+            builder.AppendLine($"1 WIFE @{wifeId}@");
             if (marriage.Date.HasValue) builder.AppendLine($"1 MARR\n2 DATE {marriage.Date:dd MMM yyyy}");
             if (!string.IsNullOrWhiteSpace(marriage.Place)) builder.AppendLine($"2 PLAC {marriage.Place}");
 
@@ -508,6 +513,8 @@ public class ImportExportController : ControllerBase
         public string ExternalId { get; set; } = string.Empty;
         public string? Husband { get; set; }
         public string? Wife { get; set; }
+        public DateTime? MarriageDate { get; set; }
+        public string? MarriagePlace { get; set; }
         public List<string> Children { get; set; } = new();
     }
 }
