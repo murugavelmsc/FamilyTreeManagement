@@ -1184,7 +1184,7 @@ export default function FamilyTreePage() {
                   }}
                   getOptionLabel={(option) => option.familyName}
                   isOptionEqualToValue={(option, value) => option.id === value.id}
-                  renderInput={(params) => <TextField {...params} label="Family" size="small" />}
+                  renderInput={(params) => <TextField {...params} label={t("Family")} size="small" />}
                   sx={{ minWidth: 190 }}
                 />
                 <Autocomplete
@@ -1195,13 +1195,13 @@ export default function FamilyTreePage() {
                   }}
                   getOptionLabel={(option) => option.displayName || `${option.firstName} ${option.lastName}`.trim()}
                   isOptionEqualToValue={(option, value) => option.id === value.id}
-                  renderInput={(params) => <TextField {...params} label="Search" size="small" />}
+                  renderInput={(params) => <TextField {...params} label={t("Search")} size="small" />}
                   disabled={!selectedFamily}
                   sx={{ minWidth: 220, flex: 1 }}
                 />
                 <TextField
                   select
-                  label="Focus"
+                  label={t("Focus")}
                   value={selectedPerson?.id ?? ''}
                   onChange={(event) => {
                     const nextPerson = persons.find((person) => person.id === event.target.value);
@@ -1223,29 +1223,29 @@ export default function FamilyTreePage() {
 
             <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} alignItems="center" justifyContent="space-between">
               <Stack direction="row" spacing={1} flexWrap="wrap">
-                <Button variant={view === 'ancestors' ? 'contained' : 'outlined'} size="small" onClick={() => void loadFocusedView('ancestors')}>Ancestors</Button>
-                <Button variant={view === 'descendants' ? 'contained' : 'outlined'} size="small" onClick={() => void loadFocusedView('descendants')}>Descendants</Button>
-                <Button variant={view === 'full' ? 'contained' : 'outlined'} size="small" onClick={() => void loadFocusedView('full')}>Full Tree</Button>
+                <Button variant={view === 'ancestors' ? 'contained' : 'outlined'} size="small" onClick={() => void loadFocusedView('ancestors')}>{t("Ancestors")}</Button>
+                <Button variant={view === 'descendants' ? 'contained' : 'outlined'} size="small" onClick={() => void loadFocusedView('descendants')}>{t("Descendants")}</Button>
+                <Button variant={view === 'full' ? 'contained' : 'outlined'} size="small" onClick={() => void loadFocusedView('full')}>{t("Full Tree")}</Button>
                 <Button variant="outlined" size="small" disabled={!selectedPerson} onClick={() => {
                   const nextDepth = Math.min(generationDepth + 2, 10);
                   setGenerationDepth(nextDepth);
                   void loadFocusedView('ancestors', nextDepth);
-                }}>Expand Ancestors</Button>
+                }}>{t("Expand Ancestors")}</Button>
                 <Button variant="outlined" size="small" disabled={!selectedPerson} onClick={() => {
                   const nextDepth = Math.min(generationDepth + 2, 10);
                   setGenerationDepth(nextDepth);
                   void loadFocusedView('descendants', nextDepth);
-                }}>Expand Descendants</Button>
+                }}>{t("Expand Descendants")}</Button>
               </Stack>
 
               <Stack direction="row" spacing={1} flexWrap="wrap" justifyContent="flex-end">
                 <Button size="small" onClick={() => reactFlow?.zoomOut()}>−</Button>
                 <Button size="small">100%</Button>
                 <Button size="small" onClick={() => reactFlow?.zoomIn()}>+</Button>
-                <Button size="small" onClick={fitTree}>Fit</Button>
-                <Button size="small" onClick={centerSelectedPerson}>Center</Button>
-                <Button size="small" onClick={expandAllBranches}>Expand All</Button>
-                <Button size="small" onClick={collapseAllBranches}>Collapse All</Button>
+                <Button size="small" onClick={fitTree}>{t("Fit")}</Button>
+                <Button size="small" onClick={centerSelectedPerson}>{t("Center")}</Button>
+                <Button size="small" onClick={expandAllBranches}>{t("Expand All")}</Button>
+                <Button size="small" onClick={collapseAllBranches}>{t("Collapse All")}</Button>
               </Stack>
             </Stack>
 
@@ -1279,20 +1279,20 @@ export default function FamilyTreePage() {
         </Box>
 
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-          <Button variant="outlined" onClick={() => void loadTree()}>Reload Tree</Button>
-          <Button component={Link} to="/persons" variant="outlined">Add Family Member</Button>
-          <TextField select label="Generations" value={generationDepth} onChange={(event) => setGenerationDepth(Number(event.target.value))} sx={{ minWidth: 150 }}>
+          <Button variant="outlined" onClick={() => void loadTree()}>{t("Reload Tree")}</Button>
+          <Button component={Link} to="/persons" variant="outlined">{t("Add Family Member")}</Button>
+          <TextField select label={t("Generations")} value={generationDepth} onChange={(event) => setGenerationDepth(Number(event.target.value))} sx={{ minWidth: 150 }}>
             <MenuItem value={1}>1 generation</MenuItem>
             <MenuItem value={3}>3 generations</MenuItem>
             <MenuItem value={5}>5 generations</MenuItem>
-            <MenuItem value={99}>All generations</MenuItem>
+            <MenuItem value={99}>{t("All generations")}</MenuItem>
           </TextField>
         </Stack>
 
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} alignItems="center">
-          <Button variant="outlined" onClick={centerSelectedPerson}>Center Selected</Button>
-          {selectedPerson && selectedFamily && <Button component={Link} to={`/persons?familyId=${selectedFamily.id}&personId=${selectedPerson.id}`} variant="outlined">Open Person Profile</Button>}
-          <Button variant={showOnlyDirectRelations ? 'contained' : 'outlined'} onClick={() => setShowOnlyDirectRelations((value) => !value)} size="small">Direct parents/children only</Button>
+          <Button variant="outlined" onClick={centerSelectedPerson}>{t("Center Selected")}</Button>
+          {selectedPerson && selectedFamily && <Button component={Link} to={`/persons?familyId=${selectedFamily.id}&personId=${selectedPerson.id}`} variant="outlined">{t("Open Person Profile")}</Button>}
+          <Button variant={showOnlyDirectRelations ? 'contained' : 'outlined'} onClick={() => setShowOnlyDirectRelations((value) => !value)} size="small">{t("Direct parents/children only")}</Button>
         </Stack>
         {view === 'ancestors' && ancestorGenerations.length > 0 && (
           <Stack spacing={1} sx={{ borderLeft: '3px solid', borderColor: 'primary.main', pl: 2 }}>
@@ -1313,7 +1313,7 @@ export default function FamilyTreePage() {
         )}
         {message && <Typography color="error">{message}</Typography>}
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ px: 0.5 }}>
-          <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, letterSpacing: '.08em', mr: 0.5 }}>VIEW</Typography>
+          <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, letterSpacing: '.08em', mr: 0.5 }}>{t("VIEW")}</Typography>
           {([
             { value: 'horizontal', label: 'Horizontal' },
             { value: 'wide', label: 'Wide tree' },
@@ -1327,7 +1327,7 @@ export default function FamilyTreePage() {
           ))}
         </Stack>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} sx={{ px: 0.5 }}>
-          <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Legend</Typography>
+          <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{t("Legend")}</Typography>
           <Stack direction="row" spacing={1} flexWrap="wrap">
             {[
               { label: 'Selected', color: '#2563eb' },
@@ -1391,7 +1391,7 @@ export default function FamilyTreePage() {
           {selectedPerson && selectedPersonDetails && (
             <Box sx={{ width: { xs: '100%', lg: 320 }, border: '1px solid rgba(15,23,42,0.12)', borderRadius: 2, p: 2, background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)', boxShadow: '0 10px 20px rgba(15,23,42,0.04)' }}>
               <Stack spacing={2} alignItems="center">
-                <Typography variant="h6" sx={{ fontWeight: 700 }}>PERSON PANEL</Typography>
+                <Typography variant="h6" sx={{ fontWeight: 700 }}>{t("PERSON PANEL")}</Typography>
                 <Box sx={{ width: 94, height: 94, borderRadius: 2, background: 'linear-gradient(135deg, #dbeafe, #f1f5f9)', border: '1px solid rgba(15,23,42,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, color: '#1f2937', fontSize: '1.25rem' }}>
                   {getInitials(selectedPersonDetails.displayName)}
                 </Box>
@@ -1399,24 +1399,24 @@ export default function FamilyTreePage() {
                 <Typography variant="h6" sx={{ fontWeight: 700, textAlign: 'center' }}>{selectedPersonDetails.displayName}</Typography>
                 <Stack spacing={1} sx={{ width: '100%' }}>
                   <Box>
-                    <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', display: 'block' }}>Birth Family</Typography>
+                    <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', display: 'block' }}>{t("Birth Family")}</Typography>
                     <Typography variant="body2">{selectedPersonDetails.birthFamily}</Typography>
                   </Box>
                   <Box>
-                    <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', display: 'block' }}>Spouse</Typography>
+                    <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', display: 'block' }}>{t("Spouse")}</Typography>
                     <Typography variant="body2">{selectedPersonDetails.spouseName}</Typography>
                   </Box>
                   <Box>
-                    <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', display: 'block' }}>Children</Typography>
+                    <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', display: 'block' }}>{t("Children")}</Typography>
                     <Typography variant="body2">{selectedPersonDetails.childrenCount}</Typography>
                   </Box>
                 </Stack>
 
                 <Stack direction="row" spacing={1} sx={{ width: '100%' }}>
-                  <Button component={Link} to={`/persons?familyId=${selectedFamily?.id ?? ''}&personId=${selectedPerson.id}`} variant="contained" size="small" fullWidth>Edit</Button>
-                  <Button component={Link} to={`/relationships?personId=${selectedPerson.id}`} variant="outlined" size="small" fullWidth>Relationships</Button>
+                  <Button component={Link} to={`/persons?familyId=${selectedFamily?.id ?? ''}&personId=${selectedPerson.id}`} variant="contained" size="small" fullWidth>{t("Edit")}</Button>
+                  <Button component={Link} to={`/relationships?personId=${selectedPerson.id}`} variant="outlined" size="small" fullWidth>{t("Relationships")}</Button>
                 </Stack>
-                <Button component={Link} to={`/timeline?familyId=${selectedFamily?.id ?? ''}&personId=${selectedPerson.id}`} variant="outlined" size="small" fullWidth>Timeline</Button>
+                <Button component={Link} to={`/timeline?familyId=${selectedFamily?.id ?? ''}&personId=${selectedPerson.id}`} variant="outlined" size="small" fullWidth>{t("Timeline")}</Button>
               </Stack>
             </Box>
           )}
@@ -1434,29 +1434,29 @@ export default function FamilyTreePage() {
         <DialogTitle>{relationshipAction?.label}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            <TextField label="First name" value={newPersonFirstName} onChange={(event) => setNewPersonFirstName(event.target.value)} autoFocus fullWidth />
-            <TextField label="Last name" value={newPersonLastName} onChange={(event) => setNewPersonLastName(event.target.value)} fullWidth />
-            <TextField select label="Gender" value={newPersonGender} onChange={(event) => setNewPersonGender(Number(event.target.value))} fullWidth>
-              <MenuItem value={1}>Male</MenuItem>
-              <MenuItem value={2}>Female</MenuItem>
-              <MenuItem value={3}>Other</MenuItem>
+            <TextField label={t("First name")} value={newPersonFirstName} onChange={(event) => setNewPersonFirstName(event.target.value)} autoFocus fullWidth />
+            <TextField label={t("Last name")} value={newPersonLastName} onChange={(event) => setNewPersonLastName(event.target.value)} fullWidth />
+            <TextField select label={t("Gender")} value={newPersonGender} onChange={(event) => setNewPersonGender(Number(event.target.value))} fullWidth>
+              <MenuItem value={1}>{t("Male")}</MenuItem>
+              <MenuItem value={2}>{t("Female")}</MenuItem>
+              <MenuItem value={3}>{t("Other")}</MenuItem>
             </TextField>
             {relationshipAction?.label === 'Add Child' && (
               <>
-                <TextField select label="Second parent" value={secondParentId} onChange={(event) => setSecondParentId(event.target.value)} fullWidth>
-                  <MenuItem value="">Select second parent</MenuItem>
+                <TextField select label={t("Second parent")} value={secondParentId} onChange={(event) => setSecondParentId(event.target.value)} fullWidth>
+                  <MenuItem value="">{t("Select second parent")}</MenuItem>
                   {persons.filter((person) => person.id !== contextPersonId).map((person) => (
                     <MenuItem key={person.id} value={person.id}>{person.displayName || `${person.firstName} ${person.lastName}`.trim()}</MenuItem>
                   ))}
                 </TextField>
-                <TextField type="date" label="Birth date (optional)" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} InputLabelProps={{ shrink: true }} fullWidth />
+                <TextField type="date" label={t("Birth date (optional)")} value={birthDate} onChange={(event) => setBirthDate(event.target.value)} InputLabelProps={{ shrink: true }} fullWidth />
               </>
             )}
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={closeRelationshipDialog} disabled={isAddingRelatedPerson}>Cancel</Button>
-          <Button onClick={() => void addRelatedPerson()} variant="contained" disabled={isAddingRelatedPerson}>Create relationship</Button>
+          <Button onClick={closeRelationshipDialog} disabled={isAddingRelatedPerson}>{t("Cancel")}</Button>
+          <Button onClick={() => void addRelatedPerson()} variant="contained" disabled={isAddingRelatedPerson}>{t("Create relationship")}</Button>
         </DialogActions>
       </Dialog>
     </PageCard>
