@@ -95,31 +95,31 @@ export default function LocationManagementPage() {
             onChange={(_, value) => setPerson(value)}
             getOptionLabel={personName}
             isOptionEqualToValue={(option, value) => option.id === value.id}
-            renderInput={(params) => <TextField {...params} label="Family member" placeholder="Search by name" />}
+            renderInput={(params) => <TextField {...params} label={t("Family member")} placeholder={t("Search by name")} />}
           />
           <TextField
-            label="Location name"
+            label={t("Location name")}
             value={form.locationName}
             onChange={(event) => setForm({ ...form, locationName: event.target.value })}
-            placeholder="e.g. Ancestral home"
+            placeholder={t("e.g. Ancestral home")}
             fullWidth
           />
         </Box>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-          <TextField select label="Location type" value={form.locationType} onChange={(event) => setForm({ ...form, locationType: event.target.value })} fullWidth>
+          <TextField select label={t("Location type")} value={form.locationType} onChange={(event) => setForm({ ...form, locationType: event.target.value })} fullWidth>
             {locationTypes.map((type) => <MenuItem key={type} value={type}>{type.replace(/([A-Z])/g, ' $1').trim()}</MenuItem>)}
           </TextField>
-          <TextField label="Street address" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} fullWidth />
+          <TextField label={t("Street address")} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} fullWidth />
         </Box>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' }, gap: 2 }}>
-          <TextField label="Village / Town" value={form.village} onChange={(event) => setForm({ ...form, village: event.target.value })} fullWidth />
-          <TextField label="City" value={form.city} onChange={(event) => setForm({ ...form, city: event.target.value })} fullWidth />
-          <TextField label="State / Region" value={form.state} onChange={(event) => setForm({ ...form, state: event.target.value })} fullWidth />
-          <TextField label="Country" value={form.country} onChange={(event) => setForm({ ...form, country: event.target.value })} fullWidth />
+          <TextField label={t("Village / Town")} value={form.village} onChange={(event) => setForm({ ...form, village: event.target.value })} fullWidth />
+          <TextField label={t("City")} value={form.city} onChange={(event) => setForm({ ...form, city: event.target.value })} fullWidth />
+          <TextField label={t("State / Region")} value={form.state} onChange={(event) => setForm({ ...form, state: event.target.value })} fullWidth />
+          <TextField label={t("Country")} value={form.country} onChange={(event) => setForm({ ...form, country: event.target.value })} fullWidth />
         </Box>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-          <TextField label="Latitude" type="number" value={form.latitude} onChange={(event) => setForm({ ...form, latitude: event.target.value })} fullWidth />
-          <TextField label="Longitude" type="number" value={form.longitude} onChange={(event) => setForm({ ...form, longitude: event.target.value })} fullWidth />
+          <TextField label={t("Latitude")} type="number" value={form.latitude} onChange={(event) => setForm({ ...form, latitude: event.target.value })} fullWidth />
+          <TextField label={t("Longitude")} type="number" value={form.longitude} onChange={(event) => setForm({ ...form, longitude: event.target.value })} fullWidth />
         </Box>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
           <Button variant="contained" onClick={() => void createLocation()} disabled={isSaving || !person || !form.locationName.trim()}>
@@ -132,7 +132,7 @@ export default function LocationManagementPage() {
         {message && <Alert severity={message.startsWith('Unable') ? 'error' : 'success'}>{message}</Alert>}
         <Divider />
         <Stack direction="row" justifyContent="space-between" alignItems="center">
-          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Recorded places</Typography>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{t("Recorded places")}</Typography>
           <Chip size="small" label={locations.length} />
         </Stack>
         {locations.length ? locations.map((location) => (
@@ -143,7 +143,7 @@ export default function LocationManagementPage() {
                 <Typography variant="body2" sx={{ fontWeight: 700 }}>{location.locationName}</Typography>
                 <Typography variant="caption" color="text.secondary">{[location.village, location.city, location.state, location.country].filter(Boolean).join(', ') || 'Address not recorded'}</Typography>
               </Box>
-              {location.latitude != null && location.longitude != null && <Typography variant="caption" color="text.secondary">Geocoded</Typography>}
+              {location.latitude != null && location.longitude != null && <Typography variant="caption" color="text.secondary">{t("Geocoded")}</Typography>}
             </Stack>
           </Paper>
         )) : (
