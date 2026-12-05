@@ -8,6 +8,8 @@ public class User : BaseEntity
     public string LastName { get; set; } = string.Empty;
     public bool IsActive { get; set; }
     public string SecurityStamp { get; set; } = Guid.NewGuid().ToString("N");
+    public int FailedLoginAttempts { get; set; }
+    public DateTime? LockoutEnd { get; set; }
 
     // Navigation property
     public ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
