@@ -438,6 +438,7 @@ const translations: Record<LanguageCode, TranslationMap> = {
     "Viewer": "பார்வையாளர்",
     "Guest": "விருந்தினர்",
     "Family Admin": "குடும்ப நிர்வாகி",
+    "Unknown access": "அணுகல் தெரியவில்லை",
   },
   hi: {
     'Family Tree Management': 'पारिवारिक वंश-वृक्ष प्रबंधन',
@@ -872,6 +873,7 @@ const translations: Record<LanguageCode, TranslationMap> = {
     "Viewer": "दर्शक",
     "Guest": "अतिथि",
     "Family Admin": "परिवार व्यवस्थापक",
+    "Unknown access": "अज्ञात पहुँच",
   }
 };
 
