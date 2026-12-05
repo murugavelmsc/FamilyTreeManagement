@@ -68,9 +68,9 @@ export default function LocationManagementPage() {
         latitude: form.latitude ? Number(form.latitude) : null,
         longitude: form.longitude ? Number(form.longitude) : null
       });
-      setMessage('Location added successfully.');
       setForm({ locationName: '', address: '', village: '', city: '', state: '', country: '', latitude: '', longitude: '', locationType: 'Residence' });
       await loadLocations();
+      setMessage('Location added successfully.');
     } catch {
       setMessage('Unable to add this location. Please check the details and try again.');
     } finally {
