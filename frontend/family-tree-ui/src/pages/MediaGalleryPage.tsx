@@ -122,7 +122,7 @@ export default function MediaGalleryPage() {
         <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{t("Add to the archive")}</Typography>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
           <TextField select label={t("Media type")} value={mediaType} onChange={(event) => setMediaType(Number(event.target.value))} fullWidth>
-            {mediaTypes.map((type, index) => <MenuItem key={type} value={index + 1}>{type}</MenuItem>)}
+            {mediaTypes.map((type, index) => <MenuItem key={type} value={index + 1}>{t(type)}</MenuItem>)}
           </TextField>
           <Button variant="outlined" component="label" sx={{ minHeight: 42, justifyContent: 'flex-start', px: 1.5, overflow: 'hidden' }}>
             <Box sx={{ minWidth: 0, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>{file?.name || 'Choose a file'}</Box>
