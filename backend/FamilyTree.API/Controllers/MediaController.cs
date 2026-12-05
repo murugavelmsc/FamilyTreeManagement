@@ -74,38 +74,69 @@ public class MediaController : ControllerBase
         [FromServices] IBlobStorageService blobStorage,
         CancellationToken cancellationToken)
     {
-        if (file.Length == 0)
+        if (file == null || file.Length == 0)
             return BadRequest("A media file is required.");
+        if (file.Length > 50_000_000)
+            return BadRequest("Media files cannot exceed 50 MB.");
 
         var fileName = Path.GetFileName(file.FileName);
         if (string.IsNullOrWhiteSpace(fileName))
             return BadRequest("The media file name is invalid.");
 
-        await using var originalStream = file.OpenReadStream();
-        var filePath = await blobStorage.UploadAsync(originalStream, fileName, file.ContentType, cancellationToken);
+        // Do not trust the browser-supplied MIME type or file extension.
+        // Decode images before storing them; permit only explicitly supported image formats.
+        var isImage = file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
         string? thumbnailPath = null;
+        string filePath;
 
-        if (file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        if (isImage)
         {
             try
             {
                 await using var imageStream = file.OpenReadStream();
                 using var image = await Image.LoadAsync(imageStream, cancellationToken);
-                image.Mutate(context => context.Resize(new ResizeOptions
+                if (image.Width > 12000 || image.Height > 12000)
+                    return BadRequest("Image dimensions cannot exceed 12,000 by 12,000 pixels.");
+
+                image.Mutate(context => context.AutoOrient().Resize(new ResizeOptions
                 {
                     Size = new Size(320, 320),
                     Mode = ResizeMode.Max
                 }));
 
+                await using var normalizedStream = new MemoryStream();
+                await image.SaveAsJpegAsync(normalizedStream, new JpegEncoder { Quality = 85 }, cancellationToken);
+                normalizedStream.Position = 0;
+                filePath = await blobStorage.UploadAsync(normalizedStream, $"{Guid.NewGuid():N}.jpg", "image/jpeg", cancellationToken);
+
+                normalizedStream.Position = 0;
+                using var thumbnail = await Image.LoadAsync(normalizedStream, cancellationToken);
+                thumbnail.Mutate(context => context.Resize(new ResizeOptions
+                {
+                    Size = new Size(320, 320),
+                    Mode = ResizeMode.Max
+                }));
                 await using var thumbnailStream = new MemoryStream();
-                await image.SaveAsJpegAsync(thumbnailStream, new JpegEncoder { Quality = 80 }, cancellationToken);
+                await thumbnail.SaveAsJpegAsync(thumbnailStream, new JpegEncoder { Quality = 80 }, cancellationToken);
                 thumbnailStream.Position = 0;
-                thumbnailPath = await blobStorage.UploadAsync(thumbnailStream, $"thumb-{fileName}.jpg", "image/jpeg", cancellationToken);
+                thumbnailPath = await blobStorage.UploadAsync(thumbnailStream, $"thumb-{Guid.NewGuid():N}.jpg", "image/jpeg", cancellationToken);
             }
             catch (UnknownImageFormatException)
             {
-                return BadRequest("The uploaded image format is not supported.");
+                return BadRequest("The uploaded image content is not a supported image format.");
             }
+        }
+        else
+        {
+            var allowedContentTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "application/pdf", "video/mp4", "video/webm", "audio/mpeg", "audio/mp4", "audio/wav"
+            };
+            if (!allowedContentTypes.Contains(file.ContentType))
+                return BadRequest("This media file type is not allowed.");
+
+            await using var originalStream = file.OpenReadStream();
+            filePath = await blobStorage.UploadAsync(originalStream, $"{Guid.NewGuid():N}{Path.GetExtension(fileName)}", file.ContentType, cancellationToken);
         }
 
         var result = await _mediator.Send(new CreateMediaCommand
