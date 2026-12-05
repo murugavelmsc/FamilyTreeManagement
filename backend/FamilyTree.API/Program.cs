@@ -317,6 +317,7 @@ recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("birthday-notifications", 
 recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("anniversary-notifications", jobs => jobs.SendAnniversaryNotifications(CancellationToken.None), Cron.Hourly);
 recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("rebuild-family-tree-cache", jobs => jobs.RebuildFamilyTreeCache(), Cron.Hourly);
 recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("purge-expired-documents", jobs => jobs.PurgeExpiredDocuments(CancellationToken.None), Cron.Daily);
+recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("rebuild-person-search-index", jobs => jobs.RebuildSearchIndex(CancellationToken.None), Cron.Daily);
 
 // Swagger is for development only unless Swagger:Enabled is set explicitly.
 var swaggerEnabled = app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Swagger:Enabled");
