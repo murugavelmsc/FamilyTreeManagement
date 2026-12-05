@@ -193,9 +193,13 @@ builder.Services.AddRateLimiter(options =>
         var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         var path = context.Request.Path.Value ?? string.Empty;
         var isSensitiveAuthEndpoint =
+            path.Contains("/auth/register", StringComparison.OrdinalIgnoreCase) ||
             path.Contains("/auth/login", StringComparison.OrdinalIgnoreCase) ||
             path.Contains("/auth/forgot-password", StringComparison.OrdinalIgnoreCase) ||
-            path.Contains("/auth/reset-password", StringComparison.OrdinalIgnoreCase);
+            path.Contains("/auth/reset-password", StringComparison.OrdinalIgnoreCase) ||
+            path.Contains("/auth/resend-verification", StringComparison.OrdinalIgnoreCase) ||
+            path.Contains("/auth/verify-email", StringComparison.OrdinalIgnoreCase) ||
+            path.Contains("/auth/change-password", StringComparison.OrdinalIgnoreCase);
         var userId = context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         var partitionKey = isSensitiveAuthEndpoint
             ? $"auth:{clientIp}"
