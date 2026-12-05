@@ -7,6 +7,7 @@ import dagre from 'dagre';
 import { Background, Controls, Handle, MiniMap, Position, ReactFlow, type Edge, type Node, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import PageCard from '../components/PageCard';
+import FamilyTreeAlternativeViews, { type FamilyTreeDisplayMode } from '../components/FamilyTreeAlternativeViews';
 import { apiClient } from '../services/apiClient';
 import { getAccessToken } from '../services/tokenStore';
 
@@ -467,7 +468,7 @@ export const buildGraph = (
   const uniqueEdges = Array.from(new Map(explicitEdges.map((edge) => [`${edge.source}-${edge.target}`, edge])).values())
     .filter((edge) => people.has(edge.source) && people.has(edge.target));
   const graph = new dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
-  graph.setGraph({ rankdir: 'TB', nodesep: 44, ranksep: 72, marginx: 36, marginy: 36, acyclicer: 'greedy' });
+  graph.setGraph({ rankdir: 'LR', nodesep: 44, ranksep: 112, marginx: 36, marginy: 36, acyclicer: 'greedy' });
   people.forEach((person, id) => graph.setNode(id, { width: options.compactLabels ? 132 : 156, height: options.compactLabels ? 76 : 92 }));
   uniqueEdges.forEach((edge) => graph.setEdge(edge.source, edge.target));
   dagre.layout(graph);
@@ -727,6 +728,7 @@ export default function FamilyTreePage() {
   const [persons, setPersons] = useState<PersonOption[]>([]);
   const [selectedPerson, setSelectedPerson] = useState<PersonOption | null>(null);
   const [view, setView] = useState<TreeView>('full');
+  const [displayMode, setDisplayMode] = useState<FamilyTreeDisplayMode>('tree');
   const [generationDepth, setGenerationDepth] = useState(3);
   const [compactLabels, setCompactLabels] = useState(true);
   const [collapseSiblings, setCollapseSiblings] = useState(true);
@@ -1373,6 +1375,19 @@ export default function FamilyTreePage() {
           </Stack>
         )}
         {message && <Typography color="error">{message}</Typography>}
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ px: 0.5 }}>
+          <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, letterSpacing: '.08em', mr: 0.5 }}>VIEW</Typography>
+          {([
+            { value: 'tree', label: 'Horizontal tree' },
+            { value: 'radial', label: 'Radial' },
+            { value: 'generations', label: 'Generations' },
+            { value: 'list', label: 'List' }
+          ] as Array<{ value: FamilyTreeDisplayMode; label: string }>).map((item) => (
+            <Button key={item.value} size="small" variant={displayMode === item.value ? 'contained' : 'outlined'} onClick={() => setDisplayMode(item.value)} sx={{ borderRadius: 999, textTransform: 'none' }}>
+              {item.label}
+            </Button>
+          ))}
+        </Stack>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} sx={{ px: 0.5 }}>
           <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Legend</Typography>
           <Stack direction="row" spacing={1} flexWrap="wrap">
@@ -1390,6 +1405,7 @@ export default function FamilyTreePage() {
           </Stack>
         </Stack>
         <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2} alignItems="stretch">
+          {displayMode === 'tree' ? (
           <Box sx={{ flex: 1, width: '100%', minWidth: 0, height: { xs: 480, md: 600 }, border: '1px solid rgba(4,93,86,0.20)', borderRadius: 3, overflow: 'hidden', bgcolor: '#f8fafc', position: 'relative' }}>
             <ReactFlow
               nodes={graph.nodes}
@@ -1420,6 +1436,19 @@ export default function FamilyTreePage() {
               }} style={{ width: 120, height: 78, borderRadius: 8, border: '1px solid #dbe3ea' }} />
             </ReactFlow>
           </Box>
+          ) : (
+            <Box sx={{ flex: 1, minWidth: 0, border: '1px solid #e2e9e2', borderRadius: 3, overflow: 'hidden' }}>
+              <FamilyTreeAlternativeViews
+                mode={displayMode}
+                nodes={graph.nodes}
+                selectedPersonId={selectedPerson?.id}
+                onSelect={(personId) => {
+                  const person = persons.find((option) => option.id === personId);
+                  if (person) void focusPerson(person);
+                }}
+              />
+            </Box>
+          )}
 
           {selectedPerson && selectedPersonDetails && (
             <Box sx={{ width: { xs: '100%', lg: 320 }, border: '1px solid rgba(15,23,42,0.12)', borderRadius: 2, p: 2, background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)', boxShadow: '0 10px 20px rgba(15,23,42,0.04)' }}>
