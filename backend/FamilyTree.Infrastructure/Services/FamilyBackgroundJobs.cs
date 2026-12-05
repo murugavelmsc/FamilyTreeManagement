@@ -374,10 +374,30 @@ public sealed class FamilyBackgroundJobs
         return Task.CompletedTask;
     }
 
-    public Task RebuildSearchIndex()
+    public async Task RebuildSearchIndex(CancellationToken cancellationToken = default)
     {
-        _logger.LogInformation("RebuildSearchIndex requested. Search index provider is not configured.");
-        return Task.CompletedTask;
+        var fullTextInstalled = await _dbContext.Database
+            .SqlQueryRaw<int>("SELECT CAST(ISNULL(FULLTEXTSERVICEPROPERTY('IsFullTextInstalled'), 0) AS int) AS [Value]")
+            .SingleAsync(cancellationToken);
+
+        if (fullTextInstalled != 1)
+        {
+            _logger.LogWarning("SQL Server Full-Text Search is not installed. Global search will use the indexed relational fallback.");
+            return;
+        }
+
+        var indexExists = await _dbContext.Database
+            .SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM sys.fulltext_indexes WHERE object_id = OBJECT_ID(N'dbo.Persons')")
+            .SingleAsync(cancellationToken);
+        if (indexExists == 0)
+        {
+            _logger.LogWarning("The Persons full-text index is missing. Apply the AddPersonFullTextSearch migration.");
+            return;
+        }
+
+        await _dbContext.Database.ExecuteSqlRawAsync(
+            "ALTER FULLTEXT INDEX ON [dbo].[Persons] START FULL POPULATION", cancellationToken);
+        _logger.LogInformation("A full population of the Persons full-text search index was requested.");
     }
 
     public Task GeneratePDF(Guid familyId, CancellationToken cancellationToken = default)
