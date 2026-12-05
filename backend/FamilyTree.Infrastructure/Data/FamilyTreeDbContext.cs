@@ -317,6 +317,10 @@ public class FamilyTreeDbContext : DbContext
             entity.Property(e => e.SecurityStamp).IsRequired().HasMaxLength(64);
             entity.Property(e => e.FailedLoginAttempts).HasDefaultValue(0);
             entity.Property(e => e.EmailConfirmed).HasDefaultValue(false);
+            entity.Property(e => e.EmailNotificationsEnabled).HasDefaultValue(true);
+            entity.Property(e => e.PushNotificationsEnabled).HasDefaultValue(true);
+            entity.Property(e => e.BirthdayRemindersEnabled).HasDefaultValue(true);
+            entity.Property(e => e.AnniversaryRemindersEnabled).HasDefaultValue(true);
             entity.Property(e => e.EmailVerificationTokenHash).HasMaxLength(64);
             entity.Property(e => e.PasswordResetTokenHash).HasMaxLength(64);
             entity.HasIndex(e => e.EmailVerificationTokenHash).IsUnique().HasFilter("[EmailVerificationTokenHash] IS NOT NULL");
