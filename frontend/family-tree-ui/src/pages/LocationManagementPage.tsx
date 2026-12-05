@@ -32,7 +32,7 @@ export default function LocationManagementPage() {
   useEffect(() => {
     apiClient.get<PersonOption[]>('/Persons', { params: { pageNumber: 1, pageSize: 500 } })
       .then((response) => setPersons(response.data ?? []))
-      .catch(() => setMessage('Unable to load family members.'));
+      .catch(() => setMessage(t("Unable to load family members.")));
   }, []);
 
   const loadLocations = async () => {
@@ -43,7 +43,7 @@ export default function LocationManagementPage() {
       setLocations(response.data ?? []);
       setMessage('');
     } catch {
-      setMessage('Unable to load this person’s locations.');
+      setMessage(t("Unable to load this person’s locations."));
     } finally {
       setIsLoading(false);
     }
@@ -56,7 +56,7 @@ export default function LocationManagementPage() {
 
   const createLocation = async () => {
     if (!person || !form.locationName.trim()) {
-      setMessage('Choose a person and enter a location name.');
+      setMessage(t("Choose a person and enter a location name."));
       return;
     }
     setIsSaving(true);
@@ -72,9 +72,9 @@ export default function LocationManagementPage() {
       });
       setForm({ locationName: '', address: '', village: '', city: '', state: '', country: '', latitude: '', longitude: '', locationType: 'Residence' });
       await loadLocations();
-      setMessage('Location added successfully.');
+      setMessage(t("Location added successfully."));
     } catch {
-      setMessage('Unable to add this location. Please check the details and try again.');
+      setMessage(t("Unable to add this location. Please check the details and try again."));
     } finally {
       setIsSaving(false);
     }
