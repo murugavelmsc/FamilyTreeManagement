@@ -35,7 +35,7 @@ export default function ReportsPage() {
       try {
         const response = await apiClient.get<FamilyOption[]>('/Families', { params: { pageNumber: 1, pageSize: 500 } });
         setFamilies(response.data);
-      } catch { setMessage('Unable to load families.'); }
+      } catch { setMessage(t("Unable to load families.")); }
     };
     void loadFamilies();
   }, []);
@@ -58,7 +58,7 @@ export default function ReportsPage() {
       setEvents(eventsResponse.data);
       setTree(treeResponse.data.nodes ?? []);
       setMessage('');
-    } catch { setMessage('Unable to load report data for this family.'); }
+    } catch { setMessage(t("Unable to load report data for this family.")); }
   };
 
   const loadPersonData = async (id: string) => {
@@ -71,7 +71,7 @@ export default function ReportsPage() {
       ]);
       setRelationships(relationshipResponse.data);
       setLocations(locationResponse.data);
-    } catch { setMessage('Unable to load person report data.'); }
+    } catch { setMessage(t("Unable to load person report data.")); }
   };
 
   const downloadFamilyPdf = async () => {
@@ -89,7 +89,7 @@ export default function ReportsPage() {
       link.remove();
       window.URL.revokeObjectURL(url);
     } catch {
-      setMessage('Unable to generate the secure family PDF report.');
+      setMessage(t("Unable to generate the secure family PDF report."));
     } finally {
       setIsDownloadingPdf(false);
     }
