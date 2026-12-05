@@ -80,10 +80,10 @@ export default function MediaGalleryPage() {
     setMessage('');
     try {
       await apiClient.post('/Media/upload', formData);
-      setMessage('Media uploaded successfully.');
       setFile(null);
       setDescription('');
       await loadMedia();
+      setMessage('Media uploaded successfully.');
     } catch {
       setMessage('Unable to upload media.');
     } finally {
