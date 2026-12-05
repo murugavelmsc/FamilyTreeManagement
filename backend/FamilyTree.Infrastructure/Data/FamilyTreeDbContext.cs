@@ -446,7 +446,7 @@ public class FamilyTreeDbContext : DbContext
             entity.HasOne(e => e.Person)
                 .WithMany(p => p.Media)
                 .HasForeignKey(e => e.PersonId)
-                .OnDelete(DeleteBehavior.SetNull);
+                .OnDelete(DeleteBehavior.NoAction);
 
             entity.HasIndex(e => new { e.FamilyId, e.PersonId });
         });
