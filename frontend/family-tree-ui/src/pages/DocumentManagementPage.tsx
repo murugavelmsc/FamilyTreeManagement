@@ -31,7 +31,7 @@ export default function DocumentManagementPage() {
   }, []);
 
   const loadDocuments = async () => {
-    if (!personId) { setMessage('Select a person.'); return; }
+    if (!personId) { setMessage(t("Select a person.")); return; }
     setIsLoadingDocuments(true);
     try {
       const response = await apiClient.get<Document[]>(`/Documents/person/${personId}`);
@@ -44,7 +44,7 @@ export default function DocumentManagementPage() {
   useEffect(() => { if (personId) void loadDocuments(); }, [personId]);
 
   const upload = async () => {
-    if (!personId || !file) { setMessage('Select a person and file.'); return; }
+    if (!personId || !file) { setMessage(t("Select a person and file.")); return; }
     const form = new FormData();
     form.append('PersonId', personId);
     form.append('DocumentName', documentName);
@@ -56,7 +56,7 @@ export default function DocumentManagementPage() {
       setDocumentName('');
       setDescription('');
       await loadDocuments();
-      setMessage('Document uploaded.');
+      setMessage(t("Document uploaded."));
     } catch (error) { setMessage(getApiErrorMessage(error)); }
   };
 
