@@ -10,6 +10,11 @@ public class User : BaseEntity
     public string SecurityStamp { get; set; } = Guid.NewGuid().ToString("N");
     public int FailedLoginAttempts { get; set; }
     public DateTime? LockoutEnd { get; set; }
+    public bool EmailConfirmed { get; set; }
+    public string? EmailVerificationTokenHash { get; set; }
+    public DateTime? EmailVerificationTokenExpiresAt { get; set; }
+    public string? PasswordResetTokenHash { get; set; }
+    public DateTime? PasswordResetTokenExpiresAt { get; set; }
 
     // Navigation property
     public ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
