@@ -1,6 +1,7 @@
 import { Autocomplete, Box, Button, Divider, Stack, TextField, Typography } from '@mui/material';
 import { useEffect, useMemo, useState } from 'react';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient } from '../services/apiClient';
 
 type Family = { id: string; familyName: string };
@@ -13,6 +14,7 @@ const eventNames = ['', 'Birth', 'Marriage', 'Divorce', 'Death', 'Graduation', '
 const personName = (person: Person) => person.displayName || [person.firstName, person.middleName, person.lastName].filter(Boolean).join(' ');
 
 export default function FamilyCalendarPage() {
+  const { t } = useLanguage();
   const [families, setFamilies] = useState<Family[]>([]);
   const [family, setFamily] = useState<Family | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
@@ -79,7 +81,7 @@ export default function FamilyCalendarPage() {
   }, [events, marriages, month, people]);
 
   return (
-    <PageCard title="Family Calendar">
+    <PageCard title={t("Family Calendar")}>
       <Stack spacing={3}>
         <Autocomplete options={families} value={family} onChange={(_, value) => void loadCalendar(value)} getOptionLabel={(option) => option.familyName} isOptionEqualToValue={(option, value) => option.id === value.id} renderInput={(params) => <TextField {...params} label="Family" />} />
         <Stack direction="row" justifyContent="space-between" alignItems="center">
