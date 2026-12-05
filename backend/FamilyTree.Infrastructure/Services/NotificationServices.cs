@@ -58,11 +58,8 @@ public sealed class PushNotificationService : INotificationService
 
     public Task SendAsync(NotificationMessage message, CancellationToken cancellationToken = default)
     {
-        var enabled = _configuration.GetValue<bool>("Notifications:Push:Enabled");
-        if (enabled)
-            _logger.LogInformation("Push notification queued for user {UserId}: {Title}", message.UserId, message.Title);
-        else
-            _logger.LogDebug("Push notification skipped because Notifications:Push:Enabled is false.");
+        if (_configuration.GetValue<bool>("Notifications:Push:Enabled"))
+            _logger.LogWarning("A push notification was requested for user {UserId}, but no external push provider is configured; no push was sent.", message.UserId);
         return Task.CompletedTask;
     }
 }
