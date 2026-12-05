@@ -83,15 +83,15 @@ export default function FamilyCalendarPage() {
   return (
     <PageCard title={t("Family Calendar")}>
       <Stack spacing={3}>
-        <Autocomplete options={families} value={family} onChange={(_, value) => void loadCalendar(value)} getOptionLabel={(option) => option.familyName} isOptionEqualToValue={(option, value) => option.id === value.id} renderInput={(params) => <TextField {...params} label="Family" />} />
+        <Autocomplete options={families} value={family} onChange={(_, value) => void loadCalendar(value)} getOptionLabel={(option) => option.familyName} isOptionEqualToValue={(option, value) => option.id === value.id} renderInput={(params) => <TextField {...params} label={t("Family")} />} />
         <Stack direction="row" justifyContent="space-between" alignItems="center">
-          <Button onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>Previous</Button>
+          <Button onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>{t("Previous")}</Button>
           <Typography variant="h5">{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</Typography>
-          <Button onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>Next</Button>
+          <Button onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>{t("Next")}</Button>
         </Stack>
         <Divider />
-        {!family && <Typography color="text.secondary">Select a family to view birthdays, anniversaries, and events.</Typography>}
-        {family && entries.length === 0 && <Typography color="text.secondary">No family events recorded for this month.</Typography>}
+        {!family && <Typography color="text.secondary">{t("Select a family to view birthdays, anniversaries, and events.")}</Typography>}
+        {family && entries.length === 0 && <Typography color="text.secondary">{t("No family events recorded for this month.")}</Typography>}
         {entries.map((entry) => (
           <Stack key={`${entry.kind}-${entry.date.toISOString()}-${entry.title}`} direction="row" spacing={2} alignItems="baseline">
             <Typography variant="h6" sx={{ minWidth: 34 }}>{entry.date.getDate()}</Typography>
