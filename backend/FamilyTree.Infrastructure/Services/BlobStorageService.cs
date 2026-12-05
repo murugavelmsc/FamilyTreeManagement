@@ -32,6 +32,24 @@ public class BlobStorageService : IBlobStorageService
         return blob.Uri.ToString();
     }
 
+    public async Task DeleteAsync(string fileUrl, CancellationToken cancellationToken = default)
+    {
+        if (!Uri.TryCreate(fileUrl, UriKind.Absolute, out var uri) ||
+            !string.Equals(uri.Host, _containerClient.Uri.Host, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The document URL does not belong to the configured blob account.");
+
+        var path = uri.AbsolutePath.Trim('/');
+        var prefix = _containerClient.Name + "/";
+        if (!path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The document URL does not belong to the configured container.");
+
+        var blobName = Uri.UnescapeDataString(path[prefix.Length..]);
+        if (string.IsNullOrWhiteSpace(blobName))
+            throw new InvalidOperationException("The document URL does not identify a blob.");
+
+        await _containerClient.GetBlobClient(blobName).DeleteIfExistsAsync(cancellationToken: cancellationToken);
+    }
+
     public async Task<Stream?> DownloadAsync(string fileUrl, CancellationToken cancellationToken = default)
     {
         if (!Uri.TryCreate(fileUrl, UriKind.Absolute, out var uri))
