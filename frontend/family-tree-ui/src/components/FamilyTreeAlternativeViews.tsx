@@ -22,10 +22,10 @@ type Props = {
 
 const nameFromNode = (node: Node) => {
   const data = node.data as PersonNodeData;
-  return (data.label ?? 'Unnamed person').replace(/^(Father|Mother|Parent|Daughter|Son|Child|Spouse|Self)\\s*:\\s*/, '').trim();
+  return (data.label ?? 'Unnamed person').replace(/^(Father|Mother|Parent|Daughter|Son|Child|Spouse|Self)\s*:\s*/, '').trim();
 };
 
-const initials = (name: string) => name.split(/\\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('') || 'NA';
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('') || 'NA';
 
 const PersonCard = ({ node, selected, onSelect }: { node: Node; selected: boolean; onSelect: () => void }) => {
   const data = node.data as PersonNodeData;
@@ -119,7 +119,7 @@ export default function FamilyTreeAlternativeViews({ mode, nodes, selectedPerson
       })}
       {selectedNode && (
         <Box sx={{ zIndex: 1, width: 230 }}>
-          <PersonCard node={selectedNode} selected onSelect={() => onSelect(selectedNode.id)} />
+          <PersonCard node={selectedNode} selected={selectedNode.id === selectedPersonId} onSelect={() => onSelect(selectedNode.id)} />
         </Box>
       )}
       {nodes.length === 0 && <Typography color="text.secondary">No family members to display.</Typography>}
