@@ -128,7 +128,8 @@ public sealed class FamilyBackgroundJobs
             {
                 foreach (var (userId, accessLevel) in accessByUser)
                 {
-                    if (!CanSeeBirthday(person.Visibility, accessLevel) ||
+                    if (!users[userId].BirthdayRemindersEnabled ||
+                        !CanSeeBirthday(person.Visibility, accessLevel) ||
                         !existingKeys.Add((userId, person.Id)))
                         continue;
 
@@ -270,7 +271,8 @@ public sealed class FamilyBackgroundJobs
             {
                 foreach (var (userId, accessLevel) in accessByUser)
                 {
-                    if (marriage.Person1 == null || marriage.Person2 == null ||
+                    if (!users[userId].AnniversaryRemindersEnabled ||
+                        marriage.Person1 == null || marriage.Person2 == null ||
                         !CanSeePerson(marriage.Person1.Visibility, accessLevel) ||
                         !CanSeePerson(marriage.Person2.Visibility, accessLevel) ||
                         !existingKeys.Add((userId, marriage.Id)))
