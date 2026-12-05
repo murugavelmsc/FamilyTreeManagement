@@ -2,6 +2,7 @@ import { Autocomplete, Button, MenuItem, Stack, TextField, Typography } from '@m
 import { type SyntheticEvent, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient, getApiErrorMessage } from '../services/apiClient';
 
 type RelationshipTypeOption = {
@@ -29,6 +30,7 @@ type RelationshipOption = {
 };
 
 export default function RelationshipManagementPage() {
+  const { t } = useLanguage();
   const [searchParams] = useSearchParams();
   const requestedPersonId = searchParams.get('personId');
   const [persons, setPersons] = useState<PersonOption[]>([]);
@@ -757,7 +759,7 @@ export default function RelationshipManagementPage() {
   };
 
   return (
-    <PageCard title="Relationship Management">
+    <PageCard title={t("Relationship Management")}>
       <Stack spacing={2}>
         <Typography variant="h6">{isUpdating ? 'Update Relationship' : 'Create New Relationship'}</Typography>
         <Typography color="text.secondary">
