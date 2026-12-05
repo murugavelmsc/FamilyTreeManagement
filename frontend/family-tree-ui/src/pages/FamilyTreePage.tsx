@@ -389,7 +389,7 @@ export const buildGraph = (
   relationships: TreeRelationship[],
   rootPersonId?: string,
   view: TreeView = 'full',
-  options: { compactLabels: boolean; onToggleBranch?: (personId: string) => void; orientation?: 'horizontal' | 'vertical' } = { compactLabels: true }
+  options: { compactLabels: boolean; onToggleBranch?: (personId: string) => void } = { compactLabels: true }
 ) => {
   const people = new Map<string, TreeNode>();
   const hierarchyEdges: Edge[] = [];
@@ -468,8 +468,7 @@ export const buildGraph = (
   const uniqueEdges = Array.from(new Map(explicitEdges.map((edge) => [`${edge.source}-${edge.target}`, edge])).values())
     .filter((edge) => people.has(edge.source) && people.has(edge.target));
   const graph = new dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
-  const orientation = options.orientation ?? 'horizontal';
-  graph.setGraph({ rankdir: orientation === 'horizontal' ? 'LR' : 'TB', nodesep: orientation === 'horizontal' ? 44 : 34, ranksep: orientation === 'horizontal' ? 112 : 76, marginx: 36, marginy: 36, acyclicer: 'greedy' });
+  graph.setGraph({ rankdir: 'LR', nodesep: 44, ranksep: 112, marginx: 36, marginy: 36, acyclicer: 'greedy' });
   people.forEach((person, id) => graph.setNode(id, { width: options.compactLabels ? 132 : 156, height: options.compactLabels ? 76 : 92 }));
   uniqueEdges.forEach((edge) => graph.setEdge(edge.source, edge.target));
   dagre.layout(graph);
@@ -534,8 +533,7 @@ export const buildGraph = (
         hiddenChildrenCount,
         onToggleBranch: options.onToggleBranch,
         personId: id,
-        selected: isSelected,
-        orientation
+        selected: isSelected
       }
     };
   });
@@ -584,9 +582,6 @@ const GraphPersonNode = ({ data }: NodeProps) => {
               ? 'Son'
               : 'Child');
   const isSelected = Boolean(data.selected);
-  const isHorizontal = data.orientation !== 'vertical';
-  const targetPosition = isHorizontal ? Position.Left : Position.Top;
-  const sourcePosition = isHorizontal ? Position.Right : Position.Bottom;
 
   const shouldHideRelationshipLabel = ['Brother', 'Sister', 'Sibling', 'Grandson', 'Granddaughter', 'Grandchild', 'Great Grandson', 'Great Granddaughter', 'Great Grandchild'].includes(title);
 
@@ -638,8 +633,8 @@ const GraphPersonNode = ({ data }: NodeProps) => {
         overflow: 'hidden',
         position: 'relative'
       }}>
-        <Handle type="target" position={targetPosition} style={{ opacity: 0, pointerEvents: 'none' }} />
-        <Handle type="source" position={sourcePosition} style={{ opacity: 0, pointerEvents: 'none' }} />
+        <Handle type="target" position={Position.Top} style={{ opacity: 0, pointerEvents: 'none' }} />
+        <Handle type="source" position={Position.Bottom} style={{ opacity: 0, pointerEvents: 'none' }} />
         <Box sx={{
           width: compact ? 30 : 38,
           height: compact ? 30 : 38,
@@ -733,7 +728,7 @@ export default function FamilyTreePage() {
   const [persons, setPersons] = useState<PersonOption[]>([]);
   const [selectedPerson, setSelectedPerson] = useState<PersonOption | null>(null);
   const [view, setView] = useState<TreeView>('full');
-  const [displayMode, setDisplayMode] = useState<FamilyTreeDisplayMode>('horizontal');
+  const [displayMode, setDisplayMode] = useState<FamilyTreeDisplayMode>('tree');
   const [generationDepth, setGenerationDepth] = useState(3);
   const [compactLabels, setCompactLabels] = useState(true);
   const [collapseSiblings, setCollapseSiblings] = useState(true);
@@ -1107,8 +1102,8 @@ export default function FamilyTreePage() {
     [treeData, generationDepth, collapseSiblings, showOnlyDirectRelations, selectedPerson?.id, view, expandedBranchIds]
   );
   const graph = useMemo(
-    () => buildGraph(visibleTree, treeRelationships, selectedPerson?.id, view, { compactLabels, onToggleBranch: toggleBranch, orientation: displayMode === 'wide' ? 'vertical' : 'horizontal' }),
-    [visibleTree, treeRelationships, selectedPerson?.id, view, compactLabels, displayMode]
+    () => buildGraph(visibleTree, treeRelationships, selectedPerson?.id, view, { compactLabels, onToggleBranch: toggleBranch }),
+    [visibleTree, treeRelationships, selectedPerson?.id, view, compactLabels]
   );
 
   const selectedPersonDetails = useMemo(() => {
@@ -1383,8 +1378,7 @@ export default function FamilyTreePage() {
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ px: 0.5 }}>
           <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 800, letterSpacing: '.08em', mr: 0.5 }}>VIEW</Typography>
           {([
-            { value: 'horizontal', label: 'Horizontal' },
-            { value: 'wide', label: 'Wide tree' },
+            { value: 'tree', label: 'Horizontal tree' },
             { value: 'radial', label: 'Radial' },
             { value: 'generations', label: 'Generations' },
             { value: 'list', label: 'List' }
@@ -1411,7 +1405,7 @@ export default function FamilyTreePage() {
           </Stack>
         </Stack>
         <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2} alignItems="stretch">
-          {displayMode === 'horizontal' || displayMode === 'wide' ? (
+          {displayMode === 'tree' ? (
           <Box sx={{ flex: 1, width: '100%', minWidth: 0, height: { xs: 480, md: 600 }, border: '1px solid rgba(4,93,86,0.20)', borderRadius: 3, overflow: 'hidden', bgcolor: '#f8fafc', position: 'relative' }}>
             <ReactFlow
               nodes={graph.nodes}
