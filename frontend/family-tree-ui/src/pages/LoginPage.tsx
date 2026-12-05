@@ -24,7 +24,7 @@ export default function LoginPage() {
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!email.trim() || !password) {
-      setError('Enter both email and password.');
+      setError(t('Enter both email and password.'));
       return;
     }
     setIsSubmitting(true);
@@ -33,7 +33,7 @@ export default function LoginPage() {
       setError(null);
       navigate('/dashboard', { replace: true });
     } catch {
-      setError('Login failed. Verify credentials and API availability.');
+      setError(t('Login failed. Verify credentials and API availability.'));
     } finally {
       setIsSubmitting(false);
     }
