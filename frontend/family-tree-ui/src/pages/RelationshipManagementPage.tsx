@@ -73,7 +73,7 @@ export default function RelationshipManagementPage() {
         });
         setPersons(response.data);
       } catch {
-        setMessage('Unable to load persons. Please refresh and try again.');
+        setMessage(t("Unable to load persons. Please refresh and try again."));
       }
     };
 
@@ -192,7 +192,7 @@ export default function RelationshipManagementPage() {
 
   const queueRelationshipForApproval = () => {
     if (!person || !relatedPerson) {
-      setMessage('Please select both person and related person before approving.');
+      setMessage(t("Please select both person and related person before approving."));
       return;
     }
 
@@ -208,7 +208,7 @@ export default function RelationshipManagementPage() {
     };
 
     setPendingRelationships((current) => [...current, nextItem]);
-    setMessage('Relationship added to approval queue.');
+    setMessage(t("Relationship added to approval queue."));
     resetForm();
   };
 
@@ -225,7 +225,7 @@ export default function RelationshipManagementPage() {
       });
 
       setPendingRelationships((current) => current.filter((entry) => entry.id !== item.id));
-      setMessage('Relationship approved and saved to the database.');
+      setMessage(t("Relationship approved and saved to the database."));
       if (person) {
         await loadRelationships(person.id);
       }
@@ -240,7 +240,7 @@ export default function RelationshipManagementPage() {
 
   const cancelPendingRelationship = (itemId: string) => {
     setPendingRelationships((current) => current.filter((entry) => entry.id !== itemId));
-    setMessage('Relationship request cancelled.');
+    setMessage(t("Relationship request cancelled."));
   };
 
   const normalizeText = (value: string) => value.trim().toLowerCase();
@@ -312,7 +312,7 @@ export default function RelationshipManagementPage() {
 
   const findRelationshipPath = async () => {
     if (!person || !relatedPerson) {
-      setMessage('Please select both person and related person before finding a relationship.');
+      setMessage(t("Please select both person and related person before finding a relationship."));
       setRelationshipPath([]);
       setRelationshipSummary('');
       return;
@@ -391,7 +391,7 @@ export default function RelationshipManagementPage() {
     } catch {
       setRelationshipPath([]);
       setRelationshipSummary('');
-      setMessage('Unable to calculate the relationship path for the selected people.');
+      setMessage(t("Unable to calculate the relationship path for the selected people."));
     }
   };
 
@@ -414,7 +414,7 @@ export default function RelationshipManagementPage() {
 
   const loadAutoRelationshipSuggestions = async () => {
     if (!person) {
-      setMessage('Please select a person before loading auto relationship suggestions.');
+      setMessage(t("Please select a person before loading auto relationship suggestions."));
       return;
     }
 
@@ -649,14 +649,14 @@ export default function RelationshipManagementPage() {
       setAutoSuggestions(suggestions);
 
       if (suggestions.length === 0) {
-        setMessage('No tree-aware relationship suggestions were found for the selected person.');
+        setMessage(t("No tree-aware relationship suggestions were found for the selected person."));
         return;
       }
 
       setMessage(`Found ${suggestions.length} tree-aware relationship suggestion(s) for approval.`);
     } catch {
       setAutoSuggestions([]);
-      setMessage('Unable to load tree-aware relationship suggestions from the current family tree.');
+      setMessage(t("Unable to load tree-aware relationship suggestions from the current family tree."));
     }
   };
 
@@ -691,7 +691,7 @@ export default function RelationshipManagementPage() {
 
   const addRelationship = async () => {
     if (!person || !relatedPerson) {
-      setMessage('Please select both person and related person.');
+      setMessage(t("Please select both person and related person."));
       return;
     }
 
@@ -703,7 +703,7 @@ export default function RelationshipManagementPage() {
         startDate: startDate ? new Date(startDate).toISOString() : null,
         endDate: endDate ? new Date(endDate).toISOString() : null
       });
-      setMessage('Relationship created successfully.');
+      setMessage(t("Relationship created successfully."));
       await loadRelationships(person.id);
       resetForm();
     } catch (error: any) {
@@ -713,7 +713,7 @@ export default function RelationshipManagementPage() {
 
   const confirmRelationship = async () => {
     if (!person || !relatedPerson) {
-      setMessage('Please select both person and related person before confirming.');
+      setMessage(t("Please select both person and related person before confirming."));
       return;
     }
 
@@ -728,7 +728,7 @@ export default function RelationshipManagementPage() {
         }]
       });
 
-      setMessage('Relationship confirmed and saved successfully.');
+      setMessage(t("Relationship confirmed and saved successfully."));
       await loadRelationships(person.id);
       resetForm();
     } catch (error: any) {
@@ -745,7 +745,7 @@ export default function RelationshipManagementPage() {
         startDate: startDate ? new Date(startDate).toISOString() : null,
         endDate: endDate ? new Date(endDate).toISOString() : null
       });
-      setMessage('Relationship updated successfully.');
+      setMessage(t("Relationship updated successfully."));
       await loadRelationships(person.id);
       resetForm();
     } catch (error: any) {
