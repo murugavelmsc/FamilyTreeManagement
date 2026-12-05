@@ -380,6 +380,13 @@ const translations: Record<LanguageCode, TranslationMap> = {
     "Select a person.": "உறுப்பினரைத் தேர்ந்தெடுக்கவும்.",
     "Select a person and file.": "உறுப்பினரையும் கோப்பையும் தேர்ந்தெடுக்கவும்.",
     "Document uploaded.": "ஆவணம் பதிவேற்றப்பட்டது.",
+    "Selected person": "தேர்ந்தெடுத்த உறுப்பினர்",
+    "Ancestor": "முன்னோர்",
+    "family members · select a person to open their profile": "குடும்ப உறுப்பினர்கள் · சுயவிவரத்தைத் திற உறுப்பினரைத் தேர்ந்தெடுக்கவும்",
+    "person": "உறுப்பினர்",
+    "people": "உறுப்பினர்கள்",
+    "No family members to display.": "காண்பிக்க குடும்ப உறுப்பினர்கள் இல்லை.",
+    "Selected": "தேர்ந்தெடுக்கப்பட்டது",
   },
   hi: {
     'Family Tree Management': 'पारिवारिक वंश-वृक्ष प्रबंधन',
@@ -756,6 +763,13 @@ const translations: Record<LanguageCode, TranslationMap> = {
     "Select a person.": "कृपया सदस्य चुनें।",
     "Select a person and file.": "सदस्य और फ़ाइल चुनें।",
     "Document uploaded.": "दस्तावेज़ अपलोड किया गया।",
+    "Selected person": "चुना गया सदस्य",
+    "Ancestor": "पूर्वज",
+    "family members · select a person to open their profile": "परिवार के सदस्य · प्रोफ़ाइल खोलने के लिए सदस्य चुनें",
+    "person": "सदस्य",
+    "people": "सदस्य",
+    "No family members to display.": "दिखाने के लिए कोई पारिवारिक सदस्य नहीं है।",
+    "Selected": "चयनित",
   }
 };
 
