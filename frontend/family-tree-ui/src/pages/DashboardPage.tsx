@@ -31,7 +31,7 @@ import {
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { LanguageCode } from '../i18n';
+import { useLanguage, type LanguageCode } from '../i18n';
 import { fetchDashboardMetrics, type DashboardBucket, type DashboardMetrics } from '../services/dashboardService';
 
 type DashboardCopy = {
@@ -151,6 +151,7 @@ function localizeMetricDate(value: string, language: LanguageCode): string {
 }
 
 export default function DashboardPage({ language }: { language: LanguageCode }) {
+  const { t } = useLanguage();
   const text = copy[language];
   const [metrics, setMetrics] = useState<DashboardMetrics>(emptyMetrics);
   const [loading, setLoading] = useState(true);
@@ -186,10 +187,10 @@ export default function DashboardPage({ language }: { language: LanguageCode }) 
   });
 
   const eventHighlights = [
-    { title: 'Birthdays', count: metrics.birthday.count, date: metrics.birthday.date, icon: <CakeRounded />, tone: 'rose' },
-    { title: 'Anniversaries', count: metrics.wedding.count, date: metrics.wedding.date, icon: <FavoriteRounded />, tone: 'clay' },
-    { title: 'Family outings', count: metrics.outing.count, date: metrics.outing.date, icon: <ParkRounded />, tone: 'green' },
-    { title: 'Family events', count: metrics.functions.count, date: metrics.functions.date, icon: <CelebrationRounded />, tone: 'gold' }
+    { title: t('Birthdays'), count: metrics.birthday.count, date: metrics.birthday.date, icon: <CakeRounded />, tone: 'rose' },
+    { title: t('Anniversaries'), count: metrics.wedding.count, date: metrics.wedding.date, icon: <FavoriteRounded />, tone: 'clay' },
+    { title: t('Family outings'), count: metrics.outing.count, date: metrics.outing.date, icon: <ParkRounded />, tone: 'green' },
+    { title: t('Family events'), count: metrics.functions.count, date: metrics.functions.date, icon: <CelebrationRounded />, tone: 'gold' }
   ];
 
   return (
@@ -214,7 +215,7 @@ export default function DashboardPage({ language }: { language: LanguageCode }) 
           <Box className="hero-icon-disc"><AccountTreeRounded /></Box>
           <Box className="hero-art-note">
             <AutoStoriesRounded />
-            <Typography variant="caption">Every generation, connected</Typography>
+            <Typography variant="caption">{t("Every generation, connected")}</Typography>
           </Box>
         </Box>
         <Typography className="dashboard-date">{dateLabel}</Typography>
@@ -265,7 +266,7 @@ export default function DashboardPage({ language }: { language: LanguageCode }) 
           <Paper elevation={0} className="dashboard-panel" sx={{ height: '100%' }}>
             <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2} className="panel-heading">
               <Box>
-                <Typography className="panel-eyebrow">FAMILY MOMENTS</Typography>
+                <Typography className="panel-eyebrow">{t("FAMILY MOMENTS")}</Typography>
                 <Typography component="h2" variant="h5">{text.upcoming}</Typography>
               </Box>
               <Button component={Link} to="/calendar" endIcon={<ArrowForwardRounded />} className="panel-link">
@@ -308,8 +309,8 @@ export default function DashboardPage({ language }: { language: LanguageCode }) 
             <Stack direction="row" spacing={1.25} alignItems="center" className="panel-heading">
               <Avatar className="snapshot-icon"><AccountTreeRounded /></Avatar>
               <Box>
-                <Typography className="panel-eyebrow">AT A GLANCE</Typography>
-                <Typography component="h2" variant="h5">Your family snapshot</Typography>
+                <Typography className="panel-eyebrow">{t("AT A GLANCE")}</Typography>
+                <Typography component="h2" variant="h5">{t("Your family snapshot")}</Typography>
               </Box>
             </Stack>
             {metrics.membersByGeneration.length > 0 ? (
@@ -335,15 +336,15 @@ export default function DashboardPage({ language }: { language: LanguageCode }) 
       <Box>
         <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ mb: 1.5 }}>
           <Box>
-            <Typography className="panel-eyebrow">MAKE IT YOURS</Typography>
+            <Typography className="panel-eyebrow">{t("MAKE IT YOURS")}</Typography>
             <Typography component="h2" variant="h5">{text.quickLinks}</Typography>
           </Box>
         </Stack>
         <Grid2 container spacing={1.5}>
-          <QuickLink title="Family tree" description="See how everyone connects" to="/tree" icon={<AccountTreeRounded />} />
-          <QuickLink title="People & profiles" description="Remember every family member" to="/persons" icon={<GroupsRounded />} />
-          <QuickLink title="Stories & timeline" description="Keep life’s moments in order" to="/timeline" icon={<TimelineRounded />} />
-          <QuickLink title="Places & origins" description="Explore the places you share" to="/family-map" icon={<LocationOnRounded />} />
+          <QuickLink title={t("Family tree")} description="See how everyone connects" to="/tree" icon={<AccountTreeRounded />} />
+          <QuickLink title={t("People & profiles")} description="Remember every family member" to="/persons" icon={<GroupsRounded />} />
+          <QuickLink title={t("Stories & timeline")} description="Keep life’s moments in order" to="/timeline" icon={<TimelineRounded />} />
+          <QuickLink title={t("Places & origins")} description="Explore the places you share" to="/family-map" icon={<LocationOnRounded />} />
         </Grid2>
       </Box>
     </Stack>
