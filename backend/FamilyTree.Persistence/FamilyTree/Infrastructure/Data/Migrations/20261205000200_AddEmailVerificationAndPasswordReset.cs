@@ -12,7 +12,17 @@ public sealed class AddEmailVerificationAndPasswordReset : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.AddColumn<bool>("EmailConfirmed", "Users", type: "bit", nullable: false, defaultValue: true);
+        migrationBuilder.AddColumn<bool>("EmailConfirmed", "Users", type: "bit", nullable: true, defaultValue: true);
+        migrationBuilder.AlterColumn<bool>(
+            name: "EmailConfirmed",
+            table: "Users",
+            type: "bit",
+            nullable: false,
+            defaultValue: false,
+            oldClrType: typeof(bool),
+            oldType: "bit",
+            oldNullable: true,
+            oldDefaultValue: true);
         migrationBuilder.AddColumn<string>("EmailVerificationTokenHash", "Users", type: "nvarchar(64)", maxLength: 64, nullable: true);
         migrationBuilder.AddColumn<DateTime>("EmailVerificationTokenExpiresAt", "Users", type: "datetime2", nullable: true);
         migrationBuilder.AddColumn<string>("PasswordResetTokenHash", "Users", type: "nvarchar(64)", maxLength: 64, nullable: true);
