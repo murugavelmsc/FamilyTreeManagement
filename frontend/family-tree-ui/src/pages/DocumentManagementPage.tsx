@@ -1,12 +1,14 @@
 import { Alert, Box, Button, CircularProgress, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient, getApiErrorMessage } from '../services/apiClient';
 
 type PersonOption = { id: string; firstName: string; lastName: string };
 type Document = { id: string; personId: string; documentName: string; documentType: string; uploadedDate: string; fileSizeBytes: number; versionNumber: number };
 
 export default function DocumentManagementPage() {
+  const { t } = useLanguage();
   const [persons, setPersons] = useState<PersonOption[]>([]);
   const [personId, setPersonId] = useState('');
   const [documents, setDocuments] = useState<Document[]>([]);
@@ -74,7 +76,7 @@ export default function DocumentManagementPage() {
   };
 
   return (
-    <PageCard title="Document Management">
+    <PageCard title={t("Document Management")}>
       <Stack spacing={2}>
         <TextField select label="Person" value={personId} onChange={(event) => setPersonId(event.target.value)} fullWidth disabled={isLoadingPersons}>
           {persons.map((person) => <MenuItem key={person.id} value={person.id}>{person.firstName} {person.lastName}</MenuItem>)}
