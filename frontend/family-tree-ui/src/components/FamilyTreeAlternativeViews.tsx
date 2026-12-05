@@ -1,4 +1,4 @@
-import { Avatar, Box, Button, Paper, Stack, Typography } from '@mui/material';
+import { Avatar, Box, Paper, Stack, Typography } from '@mui/material';
 import type { Node } from '@xyflow/react';
 
 export type FamilyTreeDisplayMode = 'tree' | 'radial' | 'generations' | 'list';
@@ -119,7 +119,7 @@ export default function FamilyTreeAlternativeViews({ mode, nodes, selectedPerson
       })}
       {selectedNode && (
         <Box sx={{ zIndex: 1, width: 230 }}>
-          <PersonCard node={selectedNode} selected node={selectedNode} onSelect={() => onSelect(selectedNode.id)} />
+          <PersonCard node={selectedNode} selected onSelect={() => onSelect(selectedNode.id)} />
         </Box>
       )}
       {nodes.length === 0 && <Typography color="text.secondary">No family members to display.</Typography>}
