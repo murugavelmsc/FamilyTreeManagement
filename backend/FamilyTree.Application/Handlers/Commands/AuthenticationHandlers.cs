@@ -82,8 +82,15 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, U
             user.EmailVerificationTokenExpiresAt = DateTime.UtcNow.AddHours(24);
             await _unitOfWork.Repository<User>().UpdateAsync(user);
             await _unitOfWork.SaveChangesAsync();
-            await _emailSender.SendAsync(user.Email, "Verify your Family Tree account",
-                $"Verify your email within 24 hours using this token: {verificationToken}");
+            try
+            {
+                await _emailSender.SendAsync(user.Email, "Verify your Family Tree account",
+                    $"Verify your email within 24 hours using this token: {verificationToken}");
+            }
+            catch (Exception exception)
+            {
+                _logger?.LogError(exception, "Email verification delivery failed for user {UserId}.", user.Id);
+            }
         }
 
         return new UserDto
