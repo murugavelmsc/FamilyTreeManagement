@@ -70,12 +70,20 @@ public class MediaController : ControllerBase
         [FromForm] string? description,
         IFormFile file,
         [FromServices] IBlobStorageService blobStorage,
+        [FromServices] IFileScanner fileScanner,
         CancellationToken cancellationToken)
     {
         if (file == null || file.Length == 0)
             return BadRequest("A media file is required.");
         if (file.Length > 50_000_000)
             return BadRequest("Media files cannot exceed 50 MB.");
+
+        await using (var scanStream = file.OpenReadStream())
+        {
+            var scan = await fileScanner.ScanAsync(scanStream, cancellationToken);
+            if (!scan.IsClean)
+                return BadRequest($"The uploaded media was rejected by malware scanning: {scan.ThreatName ?? "malware detected"}.");
+        }
 
         var fileName = Path.GetFileName(file.FileName);
         if (string.IsNullOrWhiteSpace(fileName))
