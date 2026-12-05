@@ -28,7 +28,7 @@ export default function FamilyCalendarPage() {
       try {
         const response = await apiClient.get<Family[]>('/Families', { params: { pageNumber: 1, pageSize: 500 } });
         setFamilies(response.data);
-      } catch { setMessage('Unable to load families.'); }
+      } catch { setMessage(t("Unable to load families.")); }
     };
     void loadFamilies();
   }, []);
@@ -49,7 +49,7 @@ export default function FamilyCalendarPage() {
       setMarriages(marriagesResponse.data);
       setEvents(eventsResponse.data);
       setMessage('');
-    } catch { setMessage('Unable to load this family calendar.'); }
+    } catch { setMessage(t("Unable to load this family calendar.")); }
   };
 
   const entries = useMemo<CalendarEntry[]>(() => {
