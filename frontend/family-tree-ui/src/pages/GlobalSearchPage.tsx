@@ -41,7 +41,7 @@ export default function GlobalSearchPage() {
       setResults(response.data);
       setMessage(response.data.length ? '' : 'No matching family members found.');
     } catch {
-      setMessage('Unable to complete the family search.');
+      setMessage(t("Unable to complete the family search."));
     }
   };
 
