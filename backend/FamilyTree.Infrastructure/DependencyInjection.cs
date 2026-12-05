@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddScoped<IFileScanner, ClamAvFileScanner>();
+        services.AddScoped<IFullTextSearchService, SqlServerFullTextSearchService>();
         services.AddScoped<IPasswordHasher, PasswordHasher>();
         services.AddScoped<IBackgroundJobService, BackgroundJobService>();
         services.AddScoped<IBlobStorageService, BlobStorageService>();
