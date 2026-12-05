@@ -39,7 +39,7 @@ export default function FamilyManagementPage() {
         });
         setFamilies(response.data);
       } catch {
-        setMessage('Unable to load families.');
+        setMessage(t("Unable to load families."));
       }
     };
     loadFamilies();
