@@ -416,7 +416,7 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                         column: x => x.PersonId,
                         principalTable: "Persons",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.NoAction);
                 });
 
             migrationBuilder.CreateTable(
@@ -569,7 +569,7 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                         column: x => x.PersonId,
                         principalTable: "Persons",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.NoAction);
                     table.ForeignKey(
                         name: "FK_PersonFamilyMemberships_Persons_PersonId1",
                         column: x => x.PersonId1,
@@ -665,7 +665,7 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                         column: x => x.LocationId,
                         principalTable: "Locations",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.SetNull);
+                        onDelete: ReferentialAction.NoAction);
                     table.ForeignKey(
                         name: "FK_FamilyEvents_Persons_PersonId",
                         column: x => x.PersonId,
