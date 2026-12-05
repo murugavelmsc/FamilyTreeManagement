@@ -109,6 +109,52 @@ public class AuthHandlerTests
         (await context.Users.CountAsync()).Should().Be(0);
     }
 
+    [Fact]
+    public async Task Login_AfterFiveFailedAttempts_ShouldLockAccountForFifteenMinutes()
+    {
+        var dbOptions = new DbContextOptionsBuilder<FamilyTreeDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+
+        await using var context = new FamilyTreeDbContext(dbOptions);
+        using var unitOfWork = new UnitOfWork(context);
+        context.Roles.Add(new Role { Id = Guid.NewGuid(), Name = "User" });
+        await context.SaveChangesAsync();
+
+        var registerHandler = new RegisterUserCommandHandler(unitOfWork, new PasswordHasher());
+        await registerHandler.Handle(new RegisterUserCommand
+        {
+            Email = "locked@test.local",
+            Password = "StrongPass1",
+            FirstName = "Locked",
+            LastName = "User"
+        }, CancellationToken.None);
+
+        var loginHandler = new LoginCommandHandler(unitOfWork, new PasswordHasher(), new FakeJwtTokenService());
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var failedLogin = () => loginHandler.Handle(new LoginCommand
+            {
+                Email = "locked@test.local",
+                Password = "WrongPassword1"
+            }, CancellationToken.None);
+            await failedLogin.Should().ThrowAsync<UnauthorizedAccessException>()
+                .WithMessage("Invalid credentials.");
+        }
+
+        var user = await context.Users.SingleAsync();
+        user.FailedLoginAttempts.Should().Be(0);
+        user.LockoutEnd.Should().BeAfter(DateTime.UtcNow);
+
+        var lockedLogin = () => loginHandler.Handle(new LoginCommand
+        {
+            Email = "locked@test.local",
+            Password = "StrongPass1"
+        }, CancellationToken.None);
+        await lockedLogin.Should().ThrowAsync<UnauthorizedAccessException>()
+            .WithMessage("Account is temporarily locked. Try again later.");
+    }
+
     private class FakeJwtTokenService : IJwtTokenService
     {
         public string GenerateToken(FamilyTree.Domain.Entities.User user, IReadOnlyCollection<string> roles)
