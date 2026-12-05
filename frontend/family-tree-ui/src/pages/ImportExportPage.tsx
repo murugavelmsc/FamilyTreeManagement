@@ -121,26 +121,26 @@ export default function ImportExportPage() {
           onChange={(_, value) => setFamily(value)}
           getOptionLabel={(option) => option.familyName}
           isOptionEqualToValue={(option, value) => option.id === value.id}
-          renderInput={(params) => <TextField {...params} label="Family" fullWidth />}
+          renderInput={(params) => <TextField {...params} label={t("Family")} fullWidth />}
         />
         <Stack spacing={1}>
-          <Typography variant="h6">Export family tree</Typography>
-          <TextField select label="Format" value={exportFormat} onChange={(event) => setExportFormat(event.target.value as TransferFormat)} fullWidth>
+          <Typography variant="h6">{t("Export family tree")}</Typography>
+          <TextField select label={t("Format")} value={exportFormat} onChange={(event) => setExportFormat(event.target.value as TransferFormat)} fullWidth>
             {exportFormats.map((format) => <MenuItem key={format.value} value={format.value}>{format.label}</MenuItem>)}
           </TextField>
-          <Button variant="contained" onClick={() => void exportFamily()} disabled={isBusy}>Download export</Button>
+          <Button variant="contained" onClick={() => void exportFamily()} disabled={isBusy}>{t("Download export")}</Button>
         </Stack>
         <Stack spacing={1}>
-          <Typography variant="h6">Import into family tree</Typography>
-          <Button variant="text" onClick={() => void downloadExcelTemplate()} disabled={isBusy}>Download Excel sample template</Button>
-          <TextField select label="Format" value={importFormat} onChange={(event) => setImportFormat(event.target.value)} fullWidth>
+          <Typography variant="h6">{t("Import into family tree")}</Typography>
+          <Button variant="text" onClick={() => void downloadExcelTemplate()} disabled={isBusy}>{t("Download Excel sample template")}</Button>
+          <TextField select label={t("Format")} value={importFormat} onChange={(event) => setImportFormat(event.target.value)} fullWidth>
             {importFormats.map((format) => <MenuItem key={format.value} value={format.value}>{format.label}</MenuItem>)}
           </TextField>
           <Button component="label" variant="outlined" disabled={isBusy}>
             {file ? file.name : 'Choose import file'}
             <input hidden type="file" accept={importFormat === 'gedcom' ? '.ged,.gedcom' : importFormat === 'excel' ? '.xlsx' : `.${importFormat}`} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
           </Button>
-          <Button variant="contained" color="success" onClick={() => void importFamily()} disabled={isBusy}>Import file</Button>
+          <Button variant="contained" color="success" onClick={() => void importFamily()} disabled={isBusy}>{t("Import file")}</Button>
         </Stack>
         {message && <Typography color={message.startsWith('Unable') ? 'error' : 'success'}>{message}</Typography>}
       </Stack>
