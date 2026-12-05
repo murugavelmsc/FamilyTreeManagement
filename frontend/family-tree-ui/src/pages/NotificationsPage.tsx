@@ -1,9 +1,16 @@
-import { Alert, Button, Chip, CircularProgress, Stack, Typography } from '@mui/material';
+import { Alert, Button, Chip, CircularProgress, FormControlLabel, Stack, Switch, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import PageCard from '../components/PageCard';
 import { apiClient, getApiErrorMessage } from '../services/apiClient';
 import type { RootState } from '../store/store';
+
+type NotificationPreferences = {
+  emailNotificationsEnabled: boolean;
+  pushNotificationsEnabled: boolean;
+  birthdayRemindersEnabled: boolean;
+  anniversaryRemindersEnabled: boolean;
+};
 
 type Notification = {
   id: string;
@@ -19,6 +26,9 @@ export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [message, setMessage] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [preferences, setPreferences] = useState<NotificationPreferences | null>(null);
+  const [savingPreferences, setSavingPreferences] = useState(false);
+  const [preferencesMessage, setPreferencesMessage] = useState('');
 
   const load = async () => {
     if (!userId) {
@@ -38,7 +48,12 @@ export default function NotificationsPage() {
     }
   };
 
-  useEffect(() => { void load(); }, [userId]);
+  useEffect(() => {
+    void load();
+    void apiClient.get<NotificationPreferences>('/user-preferences/notifications')
+      .then((response) => setPreferences(response.data))
+      .catch((error) => setPreferencesMessage(getApiErrorMessage(error)));
+  }, [userId]);
 
   const markRead = async (id: string) => {
     try {
@@ -46,6 +61,20 @@ export default function NotificationsPage() {
       await load();
     } catch (error) {
       setMessage(getApiErrorMessage(error));
+    }
+  };
+
+  const savePreferences = async () => {
+    if (!preferences) return;
+    setSavingPreferences(true);
+    setPreferencesMessage('');
+    try {
+      await apiClient.put('/user-preferences/notifications', preferences);
+      setPreferencesMessage('Notification preferences saved.');
+    } catch (error) {
+      setPreferencesMessage(getApiErrorMessage(error));
+    } finally {
+      setSavingPreferences(false);
     }
   };
 
@@ -60,7 +89,22 @@ export default function NotificationsPage() {
 
   return (
     <PageCard title="Notifications">
-      <Stack spacing={2}>
+      <Stack spacing={3}>
+        <Stack spacing={1.5} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+          <Typography variant="h6">Notification preferences</Typography>
+          {preferences ? (
+            <>
+              <FormControlLabel control={<Switch checked={preferences.emailNotificationsEnabled} onChange={(event) => setPreferences({ ...preferences, emailNotificationsEnabled: event.target.checked })} />} label="Email notifications" />
+              <FormControlLabel control={<Switch checked={preferences.pushNotificationsEnabled} onChange={(event) => setPreferences({ ...preferences, pushNotificationsEnabled: event.target.checked })} />} label="Realtime notifications" />
+              <FormControlLabel control={<Switch checked={preferences.birthdayRemindersEnabled} onChange={(event) => setPreferences({ ...preferences, birthdayRemindersEnabled: event.target.checked })} />} label="Birthday reminders" />
+              <FormControlLabel control={<Switch checked={preferences.anniversaryRemindersEnabled} onChange={(event) => setPreferences({ ...preferences, anniversaryRemindersEnabled: event.target.checked })} />} label="Anniversary reminders" />
+              <Button variant="contained" onClick={() => void savePreferences()} disabled={savingPreferences}>
+                {savingPreferences ? <CircularProgress size={20} /> : 'Save preferences'}
+              </Button>
+            </>
+          ) : <Typography variant="body2" color="text.secondary">Loading preferences…</Typography>}
+          {preferencesMessage && <Alert severity={preferencesMessage.includes('saved') ? 'success' : 'error'}>{preferencesMessage}</Alert>}
+        </Stack>
         {message && <Alert severity="error">{message}</Alert>}
         {isLoading && <Stack alignItems="center" py={4}><CircularProgress /></Stack>}
         {notifications.map((notification) => (

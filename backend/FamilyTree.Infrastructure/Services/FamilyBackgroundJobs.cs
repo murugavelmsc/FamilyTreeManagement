@@ -4,6 +4,8 @@ using FamilyTree.Domain.Entities;
 using FamilyTree.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FamilyTree.Infrastructure.Services;
 
@@ -13,17 +15,57 @@ public sealed class FamilyBackgroundJobs
     private readonly ILogger<FamilyBackgroundJobs> _logger;
     private readonly IEnumerable<INotificationService> _notificationServices;
     private readonly TimeProvider _timeProvider;
+    private readonly IConfiguration? _configuration;
+    private readonly IServiceProvider? _serviceProvider;
 
     public FamilyBackgroundJobs(
         FamilyTreeDbContext dbContext,
         ILogger<FamilyBackgroundJobs> logger,
         IEnumerable<INotificationService> notificationServices,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        IConfiguration? configuration = null,
+        IServiceProvider? serviceProvider = null)
     {
         _dbContext = dbContext;
         _logger = logger;
         _notificationServices = notificationServices;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _configuration = configuration;
+        _serviceProvider = serviceProvider;
+    }
+
+    public async Task PurgeExpiredDocuments(CancellationToken cancellationToken = default)
+    {
+        if (_configuration?.GetValue<bool>("DocumentRetention:Enabled") != true)
+        {
+            _logger.LogInformation("Document retention purge is disabled.");
+            return;
+        }
+
+        if (_serviceProvider == null)
+            throw new InvalidOperationException("Document retention is enabled but the service provider is unavailable.");
+
+        var blobStorage = _serviceProvider.GetRequiredService<IBlobStorageService>();
+        var retentionDays = Math.Clamp(_configuration.GetValue<int>("DocumentRetention:DeletedDocumentRetentionDays", 365), 1, 3650);
+        var cutoff = _timeProvider.GetUtcNow().UtcDateTime.AddDays(-retentionDays);
+        var expired = await _dbContext.Documents.IgnoreQueryFilters()
+            .Where(document => document.IsDeleted && document.UpdatedDate.HasValue &&
+                               document.UpdatedDate.Value <= cutoff)
+            .OrderBy(document => document.UpdatedDate)
+            .Take(100)
+            .ToListAsync(cancellationToken);
+
+        foreach (var document in expired)
+        {
+            await blobStorage.DeleteAsync(document.FilePath, cancellationToken);
+            _dbContext.Documents.Remove(document);
+        }
+
+        if (expired.Count > 0)
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Purged {DocumentCount} deleted documents past the {RetentionDays}-day retention window.",
+            expired.Count, retentionDays);
     }
 
     public async Task GenerateThumbnails()
@@ -128,7 +170,8 @@ public sealed class FamilyBackgroundJobs
             {
                 foreach (var (userId, accessLevel) in accessByUser)
                 {
-                    if (!CanSeeBirthday(person.Visibility, accessLevel) ||
+                    if (!users[userId].BirthdayRemindersEnabled ||
+                        !CanSeeBirthday(person.Visibility, accessLevel) ||
                         !existingKeys.Add((userId, person.Id)))
                         continue;
 
@@ -270,7 +313,8 @@ public sealed class FamilyBackgroundJobs
             {
                 foreach (var (userId, accessLevel) in accessByUser)
                 {
-                    if (marriage.Person1 == null || marriage.Person2 == null ||
+                    if (!users[userId].AnniversaryRemindersEnabled ||
+                        marriage.Person1 == null || marriage.Person2 == null ||
                         !CanSeePerson(marriage.Person1.Visibility, accessLevel) ||
                         !CanSeePerson(marriage.Person2.Visibility, accessLevel) ||
                         !existingKeys.Add((userId, marriage.Id)))
@@ -332,10 +376,30 @@ public sealed class FamilyBackgroundJobs
         return Task.CompletedTask;
     }
 
-    public Task RebuildSearchIndex()
+    public async Task RebuildSearchIndex(CancellationToken cancellationToken = default)
     {
-        _logger.LogInformation("RebuildSearchIndex requested. Search index provider is not configured.");
-        return Task.CompletedTask;
+        var fullTextInstalled = await _dbContext.Database
+            .SqlQueryRaw<int>("SELECT CAST(ISNULL(FULLTEXTSERVICEPROPERTY('IsFullTextInstalled'), 0) AS int) AS [Value]")
+            .SingleAsync(cancellationToken);
+
+        if (fullTextInstalled != 1)
+        {
+            _logger.LogWarning("SQL Server Full-Text Search is not installed. Global search will use the indexed relational fallback.");
+            return;
+        }
+
+        var indexExists = await _dbContext.Database
+            .SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM sys.fulltext_indexes WHERE object_id = OBJECT_ID(N'dbo.Persons')")
+            .SingleAsync(cancellationToken);
+        if (indexExists == 0)
+        {
+            _logger.LogWarning("The Persons full-text index is missing. Apply the AddPersonFullTextSearch migration.");
+            return;
+        }
+
+        await _dbContext.Database.ExecuteSqlRawAsync(
+            "ALTER FULLTEXT INDEX ON [dbo].[Persons] START FULL POPULATION", cancellationToken);
+        _logger.LogInformation("A full population of the Persons full-text search index was requested.");
     }
 
     public Task GeneratePDF(Guid familyId, CancellationToken cancellationToken = default)

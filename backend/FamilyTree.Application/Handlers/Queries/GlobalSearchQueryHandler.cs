@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using FamilyTree.Application.DTOs;
 using FamilyTree.Application.Interfaces;
 using FamilyTree.Application.Queries;
@@ -6,6 +7,7 @@ using FamilyTree.Domain.Enums;
 using FamilyTree.Domain.Interfaces;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 namespace FamilyTree.Application.Handlers.Queries;
 
@@ -14,20 +16,27 @@ public class GlobalFamilySearchQueryHandler : IRequestHandler<GlobalFamilySearch
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserService? _currentUserService;
     private readonly IFamilyAccessService? _familyAccessService;
+    private readonly IConfiguration? _configuration;
+    private readonly IFullTextSearchService? _fullTextSearchService;
 
     public GlobalFamilySearchQueryHandler(
         IUnitOfWork unitOfWork,
         ICurrentUserService? currentUserService = null,
-        IFamilyAccessService? familyAccessService = null)
+        IFamilyAccessService? familyAccessService = null,
+        IConfiguration? configuration = null,
+        IFullTextSearchService? fullTextSearchService = null)
     {
         _unitOfWork = unitOfWork;
         _currentUserService = currentUserService;
         _familyAccessService = familyAccessService;
+        _configuration = configuration;
+        _fullTextSearchService = fullTextSearchService;
     }
 
     public async Task<IEnumerable<GlobalSearchResultDto>> Handle(GlobalFamilySearchQuery request, CancellationToken cancellationToken)
     {
-        var peopleQuery = _unitOfWork.Repository<Person>().GetQueryable()
+        var term = request.SearchTerm.Trim();
+        IQueryable<Person> peopleQuery = _unitOfWork.Repository<Person>().GetQueryable()
             .Include(person => person.FamilyMemberships)
             .Include(person => person.Locations)
             .Include(person => person.Documents)
@@ -35,6 +44,79 @@ public class GlobalFamilySearchQueryHandler : IRequestHandler<GlobalFamilySearch
                 .ThenInclude(relationship => relationship.RelatedPerson)
             .Include(person => person.RelationshipsAsTarget)
                 .ThenInclude(relationship => relationship.Person);
+
+        if (!string.IsNullOrWhiteSpace(term))
+        {
+            var familyEventsQuery = _unitOfWork.Repository<FamilyEvent>().GetQueryable();
+            var matchingRelationshipTypes = Enum.GetValues<RelationshipType>()
+                .Where(value => value.ToString().Contains(term, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            var matchingEventTypes = Enum.GetValues<EventType>()
+                .Where(value => value.ToString().Contains(term, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+
+            Expression<Func<Person, bool>> relatedTextPredicate = person =>
+                (!person.HideEmail && (person.Email ?? string.Empty).Contains(term)) ||
+                (person.Family != null && person.Family.FamilyName.Contains(term)) ||
+                person.Locations.Any(location =>
+                    location.LocationName.Contains(term) ||
+                    (location.City ?? string.Empty).Contains(term) ||
+                    (location.State ?? string.Empty).Contains(term) ||
+                    (location.Country ?? string.Empty).Contains(term) ||
+                    (location.Village ?? string.Empty).Contains(term)) ||
+                person.Documents.Any(document =>
+                    document.DocumentName.Contains(term) ||
+                    document.DocumentType.Contains(term) ||
+                    (document.Description ?? string.Empty).Contains(term)) ||
+                person.RelationshipsAsSource.Any(relationship => relationship.RelatedPerson != null &&
+                    (relationship.RelatedPerson.FirstName.Contains(term) ||
+                     relationship.RelatedPerson.LastName.Contains(term))) ||
+                person.RelationshipsAsTarget.Any(relationship => relationship.Person != null &&
+                    (relationship.Person.FirstName.Contains(term) ||
+                     relationship.Person.LastName.Contains(term))) ||
+                person.RelationshipsAsSource.Any(relationship => matchingRelationshipTypes.Contains(relationship.RelationshipType)) ||
+                person.RelationshipsAsTarget.Any(relationship => matchingRelationshipTypes.Contains(relationship.RelationshipType)) ||
+                familyEventsQuery.Any(eventItem => eventItem.PersonId == person.Id &&
+                    (matchingEventTypes.Contains(eventItem.EventType) ||
+                     eventItem.Title.Contains(term) ||
+                     (eventItem.Description ?? string.Empty).Contains(term))) ||
+                familyEventsQuery.Any(eventItem => eventItem.FamilyId == person.FamilyId &&
+                    (matchingEventTypes.Contains(eventItem.EventType) ||
+                     eventItem.Title.Contains(term) ||
+                     (eventItem.Description ?? string.Empty).Contains(term)));
+
+            var useFullText = _configuration?.GetValue<bool>("Search:UseSqlServerFullText") == true &&
+                              _fullTextSearchService != null;
+            Expression<Func<Person, bool>> personTextPredicate;
+            if (useFullText)
+            {
+                var fullTextTerms = term.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(word => new string(word.Where(char.IsLetterOrDigit).ToArray()))
+                    .Where(word => word.Length > 0)
+                    .ToArray();
+                if (fullTextTerms.Length > 0)
+                {
+                    var condition = string.Join(" AND ", fullTextTerms.Select(word => $"\"{word}*\""));
+                    personTextPredicate = _fullTextSearchService!.BuildPersonPredicate(condition);
+                }
+                else
+                {
+                    personTextPredicate = person => false;
+                }
+            }
+            else
+            {
+                personTextPredicate = person =>
+                    person.FirstName.Contains(term) ||
+                    (person.MiddleName ?? string.Empty).Contains(term) ||
+                    person.LastName.Contains(term) ||
+                    (person.Biography ?? string.Empty).Contains(term) ||
+                    (person.Occupation ?? string.Empty).Contains(term) ||
+                    (person.Education ?? string.Empty).Contains(term);
+            }
+
+            peopleQuery = peopleQuery.Where(Or(personTextPredicate, relatedTextPredicate));
+        }
 
         var people = await peopleQuery.ToListAsync(cancellationToken);
         var accessibleFamiliesByPerson = new Dictionary<Guid, HashSet<Guid>>();
@@ -122,7 +204,6 @@ public class GlobalFamilySearchQueryHandler : IRequestHandler<GlobalFamilySearch
             .ToDictionaryAsync(family => family.Id, family => family.FamilyName, cancellationToken);
 
         var generations = CalculateGenerations(people, cancellationToken);
-        var term = request.SearchTerm.Trim();
         var visiblePersonIds = people.Select(person => person.Id).ToHashSet();
         var results = people.Where(person => Matches(person, term, request, events, generations, visiblePersonIds));
 
@@ -252,6 +333,31 @@ public class GlobalFamilySearchQueryHandler : IRequestHandler<GlobalFamilySearch
                    .Any(eventItem => Contains(eventItem.Title, term) ||
                                      Contains(eventItem.Description, term) ||
                                      Contains(eventItem.EventType.ToString(), term));
+    }
+
+    private static Expression<Func<Person, bool>> Or(
+        Expression<Func<Person, bool>> left,
+        Expression<Func<Person, bool>> right)
+    {
+        var parameter = Expression.Parameter(typeof(Person), "person");
+        var leftBody = new ReplaceParameterVisitor(left.Parameters[0], parameter).Visit(left.Body)!;
+        var rightBody = new ReplaceParameterVisitor(right.Parameters[0], parameter).Visit(right.Body)!;
+        return Expression.Lambda<Func<Person, bool>>(Expression.OrElse(leftBody, rightBody), parameter);
+    }
+
+    private sealed class ReplaceParameterVisitor : ExpressionVisitor
+    {
+        private readonly ParameterExpression _source;
+        private readonly ParameterExpression _target;
+
+        public ReplaceParameterVisitor(ParameterExpression source, ParameterExpression target)
+        {
+            _source = source;
+            _target = target;
+        }
+
+        protected override Expression VisitParameter(ParameterExpression node) =>
+            node == _source ? _target : base.VisitParameter(node);
     }
 
     private static bool Contains(string? value, string term) =>

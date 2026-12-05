@@ -23,6 +23,8 @@ jobs:
       - name: Build
         run: dotnet build backend/FamilyTree.sln --configuration Release --no-restore
       - name: Test
+        env:
+          RUN_SQLSERVER_INTEGRATION_TESTS: "true"
         run: dotnet test backend/FamilyTree.sln --configuration Release --no-build --logger "trx;LogFileName=family-tree-tests.trx"
       - name: Upload test results
         if: always()

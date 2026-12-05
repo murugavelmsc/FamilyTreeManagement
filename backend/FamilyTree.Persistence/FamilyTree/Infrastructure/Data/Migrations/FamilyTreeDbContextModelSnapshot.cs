@@ -1417,6 +1417,33 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<bool>("AnniversaryRemindersEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("BirthdayRemindersEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("EmailConfirmed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("EmailNotificationsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTime?>("EmailVerificationTokenExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EmailVerificationTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<int>("FailedLoginAttempts")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
@@ -1429,6 +1456,18 @@ namespace FamilyTree.Infrastructure.Data.Migrations
 
                     b.Property<DateTime?>("LockoutEnd")
                         .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("PasswordResetTokenExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PasswordResetTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<bool>("PushNotificationsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -1470,6 +1509,14 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("LockoutEnd");
+
+                    b.HasIndex("EmailVerificationTokenHash")
+                        .IsUnique()
+                        .HasFilter("[EmailVerificationTokenHash] IS NOT NULL");
+
+                    b.HasIndex("PasswordResetTokenHash")
+                        .IsUnique()
+                        .HasFilter("[PasswordResetTokenHash] IS NOT NULL");
 
                     b.ToTable("Users", (string)null);
                 });
@@ -1566,7 +1613,7 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                     b.HasOne("FamilyTree.Domain.Entities.Location", "LocationEntity")
                         .WithMany()
                         .HasForeignKey("LocationId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("FamilyTree.Domain.Entities.Person", "Person")
                         .WithMany()
@@ -1610,7 +1657,7 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                     b.HasOne("FamilyTree.Domain.Entities.Person", "Person")
                         .WithMany("Locations")
                         .HasForeignKey("PersonId")
-                        .OnDelete(DeleteBehavior.Cascade);
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Family");
 
@@ -1655,7 +1702,7 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                     b.HasOne("FamilyTree.Domain.Entities.Person", "Person")
                         .WithMany("Media")
                         .HasForeignKey("PersonId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Family");
 
@@ -1695,7 +1742,7 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                     b.HasOne("FamilyTree.Domain.Entities.Person", "Person")
                         .WithMany()
                         .HasForeignKey("PersonId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("FamilyTree.Domain.Entities.Person", null)

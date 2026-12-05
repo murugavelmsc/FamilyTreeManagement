@@ -27,6 +27,7 @@ public class InitialAdminProvisionerTests
 
         var user = await context.Users.SingleAsync();
         user.Email.Should().Be("admin@example.com");
+        user.EmailConfirmed.Should().BeTrue();
         user.PasswordHash.Should().NotBe("A-secure-unique-password");
         new PasswordHasher().Verify("A-secure-unique-password", user.PasswordHash).Should().BeTrue();
         (await context.UserRoles.CountAsync()).Should().Be(2);

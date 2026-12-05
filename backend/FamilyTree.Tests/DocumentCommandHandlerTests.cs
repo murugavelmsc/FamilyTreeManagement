@@ -29,7 +29,7 @@ public class DocumentCommandHandlerTests
         context.Persons.Add(person);
         await context.SaveChangesAsync();
 
-        var handler = new UploadPersonDocumentCommandHandler(unitOfWork, mapper, new FakeBlobStorageService());
+        var handler = new UploadPersonDocumentCommandHandler(unitOfWork, mapper, new FakeBlobStorageService(), new CleanFileScanner());
 
         var result = await handler.Handle(new UploadPersonDocumentCommand
         {
@@ -83,11 +83,19 @@ public class DocumentCommandHandlerTests
         deleted.Should().BeTrue();
     }
 
+    private sealed class CleanFileScanner : IFileScanner
+    {
+        public Task<FileScanResult> ScanAsync(Stream content, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new FileScanResult(true));
+    }
+
     private class FakeBlobStorageService : IBlobStorageService
     {
         public Task<string> UploadAsync(Stream stream, string fileName, string contentType, CancellationToken cancellationToken = default)
         {
             return Task.FromResult($"https://blob.test/{fileName}");
         }
+
+        public Task DeleteAsync(string fileUrl, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

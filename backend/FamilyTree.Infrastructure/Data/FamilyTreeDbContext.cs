@@ -184,7 +184,7 @@ public class FamilyTreeDbContext : DbContext
             entity.HasOne(e => e.Person)
                 .WithMany()
                 .HasForeignKey(e => e.PersonId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.NoAction);
 
             entity.HasOne(e => e.Family)
                 .WithMany()
@@ -295,7 +295,7 @@ public class FamilyTreeDbContext : DbContext
             entity.HasOne(e => e.LocationEntity)
                 .WithMany()
                 .HasForeignKey(e => e.LocationId)
-                .OnDelete(DeleteBehavior.SetNull);
+                .OnDelete(DeleteBehavior.NoAction);
 
             entity.HasIndex(e => new { e.FamilyId, e.EventDate });
             entity.HasIndex(e => new { e.PersonId, e.EventType });
@@ -316,6 +316,15 @@ public class FamilyTreeDbContext : DbContext
             entity.Property(e => e.LastName).IsRequired().HasMaxLength(50);
             entity.Property(e => e.SecurityStamp).IsRequired().HasMaxLength(64);
             entity.Property(e => e.FailedLoginAttempts).HasDefaultValue(0);
+            entity.Property(e => e.EmailConfirmed).HasDefaultValue(false);
+            entity.Property(e => e.EmailNotificationsEnabled).HasDefaultValue(true);
+            entity.Property(e => e.PushNotificationsEnabled).HasDefaultValue(true);
+            entity.Property(e => e.BirthdayRemindersEnabled).HasDefaultValue(true);
+            entity.Property(e => e.AnniversaryRemindersEnabled).HasDefaultValue(true);
+            entity.Property(e => e.EmailVerificationTokenHash).HasMaxLength(64);
+            entity.Property(e => e.PasswordResetTokenHash).HasMaxLength(64);
+            entity.HasIndex(e => e.EmailVerificationTokenHash).IsUnique().HasFilter("[EmailVerificationTokenHash] IS NOT NULL");
+            entity.HasIndex(e => e.PasswordResetTokenHash).IsUnique().HasFilter("[PasswordResetTokenHash] IS NOT NULL");
             entity.HasIndex(e => e.LockoutEnd);
             entity.Property(e => e.IsDeleted).HasDefaultValue(false);
             entity.HasQueryFilter(e => !e.IsDeleted);
@@ -410,7 +419,7 @@ public class FamilyTreeDbContext : DbContext
             entity.HasOne(e => e.Person)
                 .WithMany(p => p.Locations)
                 .HasForeignKey(e => e.PersonId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.NoAction);
 
             entity.HasIndex(e => e.PersonId);
         });
@@ -437,7 +446,7 @@ public class FamilyTreeDbContext : DbContext
             entity.HasOne(e => e.Person)
                 .WithMany(p => p.Media)
                 .HasForeignKey(e => e.PersonId)
-                .OnDelete(DeleteBehavior.SetNull);
+                .OnDelete(DeleteBehavior.NoAction);
 
             entity.HasIndex(e => new { e.FamilyId, e.PersonId });
         });

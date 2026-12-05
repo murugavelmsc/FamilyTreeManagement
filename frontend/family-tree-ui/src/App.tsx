@@ -17,6 +17,7 @@ import {
   NotificationsRounded,
   PhotoLibraryRounded,
   SearchRounded,
+  SettingsRounded,
   SpaceDashboardRounded,
   TimelineRounded,
 } from '@mui/icons-material';
@@ -51,6 +52,7 @@ import { AppDispatch, RootState } from './store/store';
 import { useDispatch, useSelector } from 'react-redux';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
+const AccountRecoveryPage = lazy(() => import('./pages/AccountRecoveryPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const FamilyManagementPage = lazy(() => import('./pages/FamilyManagementPage'));
 const PersonManagementPage = lazy(() => import('./pages/PersonManagementPage'));
@@ -120,6 +122,7 @@ const navigationSections: Array<{ label: string; items: NavigationItem[] }> = [
       { label: 'Family sharing', path: '/sharing', icon: <FolderSharedRounded /> },
       { label: 'Import & export', path: '/import-export', icon: <ImportExportRounded /> },
       { label: 'Notifications', path: '/notifications', icon: <NotificationsRounded /> },
+      { label: 'Account settings', path: '/account', icon: <SettingsRounded /> },
       { label: 'Administration', path: '/administration', icon: <AdminPanelSettingsRounded /> }
     ]
   }
@@ -302,6 +305,8 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/account-recovery" element={<AccountRecoveryPage />} />
+                <Route path="/account" element={<AccountRecoveryPage />} />
                 <Route path="/dashboard" element={<DashboardPage language={language} />} />
                 <Route path="/families" element={<FamilyManagementPage />} />
                 <Route path="/persons" element={<PersonManagementPage />} />

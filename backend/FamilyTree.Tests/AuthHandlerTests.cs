@@ -155,6 +155,96 @@ public class AuthHandlerTests
             .WithMessage("Account is temporarily locked. Try again later.");
     }
 
+    [Fact]
+    public async Task PasswordReset_UsesOneTimeTokenAndUpdatesPassword()
+    {
+        var dbOptions = new DbContextOptionsBuilder<FamilyTreeDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+
+        await using var context = new FamilyTreeDbContext(dbOptions);
+        using var unitOfWork = new UnitOfWork(context);
+        var passwordHasher = new PasswordHasher();
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            Email = "reset@test.local",
+            PasswordHash = passwordHasher.HashPassword("OriginalPass1!"),
+            FirstName = "Reset",
+            LastName = "User",
+            IsActive = true,
+            EmailConfirmed = true
+        };
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
+        var originalSecurityStamp = user.SecurityStamp;
+
+        var emailSender = new FakeEmailSender();
+        var requestHandler = new RequestPasswordResetCommandHandler(unitOfWork, emailSender);
+        await requestHandler.Handle(new RequestPasswordResetCommand { Email = user.Email }, CancellationToken.None);
+
+        emailSender.Messages.Should().ContainSingle();
+        var token = emailSender.Messages.Single().Body.Split(' ').Last();
+        var resetHandler = new ResetPasswordCommandHandler(unitOfWork, passwordHasher);
+        (await resetHandler.Handle(new ResetPasswordCommand
+        {
+            Token = token,
+            NewPassword = "ReplacementPass2!"
+        }, CancellationToken.None)).Should().BeTrue();
+        (await resetHandler.Handle(new ResetPasswordCommand
+        {
+            Token = token,
+            NewPassword = "AnotherPass3!"
+        }, CancellationToken.None)).Should().BeFalse();
+
+        var updated = await context.Users.SingleAsync();
+        passwordHasher.Verify("ReplacementPass2!", updated.PasswordHash).Should().BeTrue();
+        updated.PasswordResetTokenHash.Should().BeNull();
+        updated.SecurityStamp.Should().NotBe(originalSecurityStamp);
+    }
+
+    [Fact]
+    public async Task EmailVerification_ActivatesAccountOnlyWithValidToken()
+    {
+        var dbOptions = new DbContextOptionsBuilder<FamilyTreeDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+
+        await using var context = new FamilyTreeDbContext(dbOptions);
+        using var unitOfWork = new UnitOfWork(context);
+        context.Roles.Add(new Role { Id = Guid.NewGuid(), Name = "User" });
+        await context.SaveChangesAsync();
+
+        var emailSender = new FakeEmailSender();
+        var registerHandler = new RegisterUserCommandHandler(
+            unitOfWork, new PasswordHasher(), emailSender: emailSender);
+        await registerHandler.Handle(new RegisterUserCommand
+        {
+            Email = "verify@test.local",
+            Password = "StrongPass1!",
+            FirstName = "Verify",
+            LastName = "User"
+        }, CancellationToken.None);
+        (await context.Users.SingleAsync()).EmailConfirmed.Should().BeFalse();
+
+        var token = emailSender.Messages.Single().Body.Split(' ').Last();
+        var verifyHandler = new VerifyEmailCommandHandler(unitOfWork);
+        (await verifyHandler.Handle(new VerifyEmailCommand { Token = "invalid" }, CancellationToken.None)).Should().BeFalse();
+        (await verifyHandler.Handle(new VerifyEmailCommand { Token = token }, CancellationToken.None)).Should().BeTrue();
+        (await context.Users.SingleAsync()).EmailConfirmed.Should().BeTrue();
+    }
+
+    private sealed class FakeEmailSender : IEmailSender
+    {
+        public List<(string Recipient, string Subject, string Body)> Messages { get; } = new();
+
+        public Task SendAsync(string recipient, string subject, string body, CancellationToken cancellationToken = default)
+        {
+            Messages.Add((recipient, subject, body));
+            return Task.CompletedTask;
+        }
+    }
+
     private class FakeJwtTokenService : IJwtTokenService
     {
         public string GenerateToken(FamilyTree.Domain.Entities.User user, IReadOnlyCollection<string> roles)

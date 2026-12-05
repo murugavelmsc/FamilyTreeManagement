@@ -416,7 +416,7 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                         column: x => x.PersonId,
                         principalTable: "Persons",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.NoAction);
                 });
 
             migrationBuilder.CreateTable(
@@ -500,7 +500,7 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                         column: x => x.PersonId,
                         principalTable: "Persons",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.SetNull);
+                        onDelete: ReferentialAction.NoAction);
                 });
 
             migrationBuilder.CreateTable(
@@ -569,7 +569,7 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                         column: x => x.PersonId,
                         principalTable: "Persons",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.NoAction);
                     table.ForeignKey(
                         name: "FK_PersonFamilyMemberships_Persons_PersonId1",
                         column: x => x.PersonId1,
@@ -665,7 +665,7 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                         column: x => x.LocationId,
                         principalTable: "Locations",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.SetNull);
+                        onDelete: ReferentialAction.NoAction);
                     table.ForeignKey(
                         name: "FK_FamilyEvents_Persons_PersonId",
                         column: x => x.PersonId,
@@ -708,7 +708,12 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                     AND tableColumn.name = 'OwnerId';
 
                 IF @OwnerDefaultConstraint IS NOT NULL
-                    EXEC(N'ALTER TABLE Families DROP CONSTRAINT ' + QUOTENAME(@OwnerDefaultConstraint));
+                BEGIN
+                    DECLARE @DropOwnerDefaultSql nvarchar(max);
+                    SET @DropOwnerDefaultSql =
+                        N'ALTER TABLE [dbo].[Families] DROP CONSTRAINT ' + QUOTENAME(@OwnerDefaultConstraint);
+                    EXEC sys.sp_executesql @DropOwnerDefaultSql;
+                END
 
                 INSERT INTO FamilySharings
                     (Id, FamilyId, SharedWithUserId, AccessLevel, SharedDate, CreatedDate, IsDeleted)

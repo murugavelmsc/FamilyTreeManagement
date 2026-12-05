@@ -92,7 +92,11 @@ apiClient.interceptors.response.use(
     const isAuthRequest = requestUrl.includes('/auth/login') ||
       requestUrl.includes('/auth/register') ||
       requestUrl.includes('/auth/refresh') ||
-      requestUrl.includes('/auth/logout');
+      requestUrl.includes('/auth/logout') ||
+      requestUrl.includes('/auth/forgot-password') ||
+      requestUrl.includes('/auth/reset-password') ||
+      requestUrl.includes('/auth/verify-email') ||
+      requestUrl.includes('/auth/resend-verification');
 
     if (error.response?.status === 401 && request && !request._retry && !isAuthRequest) {
       request._retry = true;

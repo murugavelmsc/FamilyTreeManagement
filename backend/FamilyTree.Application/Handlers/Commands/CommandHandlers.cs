@@ -1187,12 +1187,18 @@ public class UploadPersonDocumentCommandHandler : IRequestHandler<UploadPersonDo
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
     private readonly IBlobStorageService _blobStorageService;
+    private readonly IFileScanner _fileScanner;
 
-    public UploadPersonDocumentCommandHandler(IUnitOfWork unitOfWork, IMapper mapper, IBlobStorageService blobStorageService)
+    public UploadPersonDocumentCommandHandler(
+        IUnitOfWork unitOfWork,
+        IMapper mapper,
+        IBlobStorageService blobStorageService,
+        IFileScanner fileScanner)
     {
         _unitOfWork = unitOfWork;
         _mapper = mapper;
         _blobStorageService = blobStorageService;
+        _fileScanner = fileScanner;
     }
 
     public async Task<DocumentDto> Handle(UploadPersonDocumentCommand request, CancellationToken cancellationToken)
@@ -1205,7 +1211,12 @@ public class UploadPersonDocumentCommandHandler : IRequestHandler<UploadPersonDo
             throw new InvalidOperationException("Person was not found.");
         }
 
-        await using var stream = new MemoryStream(request.Content);
+        await using var stream = new MemoryStream(request.Content, writable: false);
+        var scan = await _fileScanner.ScanAsync(stream, cancellationToken);
+        if (!scan.IsClean)
+            throw new InvalidOperationException($"The uploaded document was rejected by malware scanning: {scan.ThreatName ?? "malware detected"}.");
+
+        stream.Position = 0;
         var fileUrl = await _blobStorageService.UploadAsync(stream, request.FileName, request.ContentType, cancellationToken);
 
         var documentGroupId = Guid.NewGuid();
