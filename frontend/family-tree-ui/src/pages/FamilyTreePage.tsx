@@ -717,7 +717,7 @@ const GraphPersonNode = ({ data }: NodeProps) => {
             + {hiddenChildrenCount}
           </Button>
         )}
-        <Handle type="source" position={Position.Bottom} style={{ opacity: 0, pointerEvents: 'none' }} />
+        <Handle type="source" position={sourcePosition} style={{ opacity: 0, pointerEvents: 'none' }} />
       </Box>
     </Tooltip>
   );
