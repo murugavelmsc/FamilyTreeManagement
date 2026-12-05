@@ -1702,7 +1702,7 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                     b.HasOne("FamilyTree.Domain.Entities.Person", "Person")
                         .WithMany("Media")
                         .HasForeignKey("PersonId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Family");
 
