@@ -112,8 +112,8 @@ export default function ReportsPage() {
         <Typography variant="h4">Family Reports</Typography>
         <Stack direction="row" spacing={1}>
           <Button variant="outlined" onClick={() => window.print()} disabled={!familyId}>Print preview</Button>
-          <Button className="print-action" variant="contained" onClick={() => void downloadFamilyPdf()} disabled={!familyId || isDownloadingPdf}>
-            {isDownloadingPdf ? <CircularProgress size={20} color="inherit" /> : 'Download secure PDF'}
+          <Button className="print-action" variant="contained" onClick={() => void downloadFamilyPdf()} disabled={!familyId || reportType !== 'tree' || isDownloadingPdf}>
+            {isDownloadingPdf ? <CircularProgress size={20} color="inherit" /> : 'Download family PDF'}
           </Button>
         </Stack>
       </Stack>
