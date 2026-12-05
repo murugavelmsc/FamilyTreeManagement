@@ -1,6 +1,7 @@
 import { Alert, Autocomplete, Box, Button, Chip, Divider, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient } from '../services/apiClient';
 
 type PersonOption = { id: string; firstName: string; middleName?: string; lastName: string; displayName?: string };
@@ -19,6 +20,7 @@ const locationTypes = ['BirthPlace', 'Residence', 'MarriagePlace', 'DeathPlace',
 const personName = (person: PersonOption) => person.displayName || [person.firstName, person.middleName, person.lastName].filter(Boolean).join(' ');
 
 export default function LocationManagementPage() {
+  const { t } = useLanguage();
   const [persons, setPersons] = useState<PersonOption[]>([]);
   const [person, setPerson] = useState<PersonOption | null>(null);
   const [form, setForm] = useState({ locationName: '', address: '', village: '', city: '', state: '', country: '', latitude: '', longitude: '', locationType: 'Residence' });
@@ -79,7 +81,7 @@ export default function LocationManagementPage() {
   };
 
   return (
-    <PageCard title="Location Management">
+    <PageCard title={t("Location Management")}>
       <Stack spacing={3}>
         <Box>
           <Typography variant="body2" color="text.secondary">
