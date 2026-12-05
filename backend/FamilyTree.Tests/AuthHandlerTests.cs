@@ -177,6 +177,7 @@ public class AuthHandlerTests
         };
         context.Users.Add(user);
         await context.SaveChangesAsync();
+        var originalSecurityStamp = user.SecurityStamp;
 
         var emailSender = new FakeEmailSender();
         var requestHandler = new RequestPasswordResetCommandHandler(unitOfWork, emailSender);
@@ -194,7 +195,7 @@ public class AuthHandlerTests
         var updated = await context.Users.SingleAsync();
         passwordHasher.Verify("ReplacementPass2!", updated.PasswordHash).Should().BeTrue();
         updated.PasswordResetTokenHash.Should().BeNull();
-        updated.SecurityStamp.Should().NotBe(user.SecurityStamp);
+        updated.SecurityStamp.Should().NotBe(originalSecurityStamp);
     }
 
     [Fact]
