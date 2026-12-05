@@ -1,4 +1,5 @@
 using FamilyTree.Application.Interfaces;
+using System.Security.Cryptography;
 using FamilyTree.Application.Commands;
 using FamilyTree.Application.DTOs;
 using FamilyTree.Domain.Entities;
@@ -14,15 +15,18 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, U
     private readonly IUnitOfWork _unitOfWork;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ILogger<RegisterUserCommandHandler>? _logger;
+    private readonly IEmailSender? _emailSender;
 
     public RegisterUserCommandHandler(
         IUnitOfWork unitOfWork,
         IPasswordHasher passwordHasher,
-        ILogger<RegisterUserCommandHandler>? logger = null)
+        ILogger<RegisterUserCommandHandler>? logger = null,
+        IEmailSender? emailSender = null)
     {
         _unitOfWork = unitOfWork;
         _passwordHasher = passwordHasher;
         _logger = logger;
+        _emailSender = emailSender;
     }
 
     public async Task<UserDto> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
@@ -44,7 +48,10 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, U
             PasswordHash = _passwordHasher.HashPassword(request.Password),
             FirstName = request.FirstName.Trim(),
             LastName = request.LastName.Trim(),
-            IsActive = true
+            IsActive = true,
+            EmailConfirmed = _emailSender == null,
+            EmailVerificationTokenHash = _emailSender == null ? null : Convert.ToHexString(SHA256.HashData(Convert.FromHexString(Convert.ToHexString(RandomNumberGenerator.GetBytes(32))))),
+            EmailVerificationTokenExpiresAt = _emailSender == null ? null : DateTime.UtcNow.AddHours(24)
         };
 
         await _unitOfWork.Repository<User>().AddAsync(user);
@@ -67,6 +74,17 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, U
         });
 
         await _unitOfWork.SaveChangesAsync();
+
+        if (_emailSender != null)
+        {
+            var verificationToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            user.EmailVerificationTokenHash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(verificationToken)));
+            user.EmailVerificationTokenExpiresAt = DateTime.UtcNow.AddHours(24);
+            await _unitOfWork.Repository<User>().UpdateAsync(user);
+            await _unitOfWork.SaveChangesAsync();
+            await _emailSender.SendAsync(user.Email, "Verify your Family Tree account",
+                $"Verify your email within 24 hours using this token: {verificationToken}");
+        }
 
         return new UserDto
         {
