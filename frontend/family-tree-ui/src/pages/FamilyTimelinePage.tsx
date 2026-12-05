@@ -39,7 +39,7 @@ export default function FamilyTimelinePage() {
         const response = await apiClient.get<FamilyOption[]>('/Families', { params: { pageNumber: 1, pageSize: 500 } });
         setFamilies(response.data);
       } catch {
-        setMessage('Unable to load families.');
+        setMessage(t("Unable to load families."));
       }
     };
     void loadFamilies();
@@ -47,7 +47,7 @@ export default function FamilyTimelinePage() {
 
   const loadTimeline = async () => {
     if (!selectedFamily) {
-      setMessage('Select a family to view its timeline.');
+      setMessage(t("Select a family to view its timeline."));
       return;
     }
 
@@ -60,7 +60,7 @@ export default function FamilyTimelinePage() {
       setEvents([...response.data].sort((left, right) => new Date(left.eventDate).getTime() - new Date(right.eventDate).getTime()));
       setMessage('');
     } catch {
-      setMessage('Unable to load the family timeline.');
+      setMessage(t("Unable to load the family timeline."));
     }
   };
 
