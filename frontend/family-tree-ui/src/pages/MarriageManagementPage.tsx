@@ -44,7 +44,7 @@ export default function MarriageManagementPage() {
   useEffect(() => {
     apiClient.get<FamilyOption[]>('/Families', { params: { pageNumber: 1, pageSize: 500 } })
       .then((response) => setFamilies(response.data ?? []))
-      .catch(() => setMessage('Unable to load families.'));
+      .catch(() => setMessage(t("Unable to load families.")));
   }, []);
 
   useEffect(() => {
@@ -56,12 +56,12 @@ export default function MarriageManagementPage() {
     if (!family) return;
     apiClient.get<PersonOption[]>(`/Persons/family/${family.id}`)
       .then((response) => setPersons(response.data ?? []))
-      .catch(() => setMessage('Unable to load members for this family.'));
+      .catch(() => setMessage(t("Unable to load members for this family.")));
   }, [family?.id]);
 
   const loadMarriages = async () => {
     if (!family) {
-      setMessage('Choose a family before loading marriage records.');
+      setMessage(t("Choose a family before loading marriage records."));
       return;
     }
     setIsLoading(true);
@@ -70,7 +70,7 @@ export default function MarriageManagementPage() {
       setMarriages(response.data ?? []);
       setMessage(`Loaded ${response.data?.length ?? 0} marriage records.`);
     } catch {
-      setMessage('Unable to load marriages.');
+      setMessage(t("Unable to load marriages."));
     } finally {
       setIsLoading(false);
     }
@@ -78,7 +78,7 @@ export default function MarriageManagementPage() {
 
   const createMarriage = async () => {
     if (!family || !person1 || !person2 || person1.id === person2.id) {
-      setMessage('Choose a family and two different family members.');
+      setMessage(t("Choose a family and two different family members."));
       return;
     }
     setIsSaving(true);
@@ -93,10 +93,10 @@ export default function MarriageManagementPage() {
         endDate: endDate || null,
         endReason: endDate ? endReason : null
       });
-      setMessage('Marriage record created.');
+      setMessage(t("Marriage record created."));
       await loadMarriages();
     } catch {
-      setMessage('Unable to create marriage record.');
+      setMessage(t("Unable to create marriage record."));
     } finally {
       setIsSaving(false);
     }
@@ -125,11 +125,11 @@ export default function MarriageManagementPage() {
         endDate: endDate || null,
         endReason: endDate ? endReason : null
       });
-      setMessage('Marriage record updated.');
+      setMessage(t("Marriage record updated."));
       await loadMarriages();
       setSelectedMarriage(null);
     } catch {
-      setMessage('Unable to update marriage record.');
+      setMessage(t("Unable to update marriage record."));
     } finally {
       setIsSaving(false);
     }
