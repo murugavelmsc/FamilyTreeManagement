@@ -51,6 +51,7 @@ import { AppDispatch, RootState } from './store/store';
 import { useDispatch, useSelector } from 'react-redux';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
+const AccountRecoveryPage = lazy(() => import('./pages/AccountRecoveryPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const FamilyManagementPage = lazy(() => import('./pages/FamilyManagementPage'));
 const PersonManagementPage = lazy(() => import('./pages/PersonManagementPage'));
@@ -302,6 +303,7 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/account-recovery" element={<AccountRecoveryPage />} />
                 <Route path="/dashboard" element={<DashboardPage language={language} />} />
                 <Route path="/families" element={<FamilyManagementPage />} />
                 <Route path="/persons" element={<PersonManagementPage />} />
