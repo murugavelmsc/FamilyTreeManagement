@@ -70,10 +70,10 @@ export default function FamilySharingPage() {
         expiryDate: expiryDate || null,
         notes: notes || null
       });
-      setMessage('Family access granted successfully.');
       setUserId('');
       setNotes('');
       await loadShares();
+      setMessage('Family access granted successfully.');
     } catch {
       setMessage('Unable to update family access. Check the recipient ID and your permissions.');
     } finally {
