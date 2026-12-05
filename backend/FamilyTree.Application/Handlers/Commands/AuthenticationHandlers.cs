@@ -120,7 +120,7 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponseDt
             .GetQueryable()
             .FirstOrDefaultAsync(x => x.Email == normalizedEmail && x.IsActive, cancellationToken);
 
-        if (user == null)
+        if (user == null || !user.EmailConfirmed)
             throw new UnauthorizedAccessException("Invalid credentials.");
 
         var now = DateTime.UtcNow;
