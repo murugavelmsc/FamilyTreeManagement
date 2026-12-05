@@ -31,7 +31,7 @@ import {
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { LanguageCode } from '../App';
+import type { LanguageCode } from '../i18n';
 import { fetchDashboardMetrics, type DashboardBucket, type DashboardMetrics } from '../services/dashboardService';
 
 type DashboardCopy = {
