@@ -109,6 +109,7 @@ public sealed class InitialAdminProvisioner
             FirstName = firstName,
             LastName = lastName,
             IsActive = true,
+            EmailConfirmed = true,
             CreatedDate = DateTime.UtcNow
         };
         var now = DateTime.UtcNow;
