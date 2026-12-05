@@ -107,7 +107,7 @@ export default function LocationManagementPage() {
         </Box>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
           <TextField select label={t("Location type")} value={form.locationType} onChange={(event) => setForm({ ...form, locationType: event.target.value })} fullWidth>
-            {locationTypes.map((type) => <MenuItem key={type} value={type}>{type.replace(/([A-Z])/g, ' $1').trim()}</MenuItem>)}
+            {locationTypes.map((type) => <MenuItem key={type} value={type}>{t(type.replace(/([A-Z])/g, ' $1').trim())}</MenuItem>)}
           </TextField>
           <TextField label={t("Street address")} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} fullWidth />
         </Box>
