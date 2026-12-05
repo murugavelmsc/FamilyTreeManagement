@@ -262,6 +262,29 @@ public class LoginCommand : IRequest<LoginResponseDto>
     public string Password { get; set; } = string.Empty;
 }
 
+public class VerifyEmailCommand : IRequest<bool>
+{
+    public string Token { get; set; } = string.Empty;
+}
+
+public class RequestPasswordResetCommand : IRequest<bool>
+{
+    public string Email { get; set; } = string.Empty;
+}
+
+public class ResetPasswordCommand : IRequest<bool>
+{
+    public string Token { get; set; } = string.Empty;
+    public string NewPassword { get; set; } = string.Empty;
+}
+
+public class ChangePasswordCommand : IRequest<bool>
+{
+    public Guid UserId { get; set; }
+    public string CurrentPassword { get; set; } = string.Empty;
+    public string NewPassword { get; set; } = string.Empty;
+}
+
 public class RefreshSessionCommand : IRequest<LoginResponseDto>
 {
     public string RefreshToken { get; set; } = string.Empty;
