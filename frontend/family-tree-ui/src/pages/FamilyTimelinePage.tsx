@@ -2,6 +2,7 @@ import { Autocomplete, Box, Button, Chip, Stack, TextField, Typography } from '@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient } from '../services/apiClient';
 
 type FamilyOption = {
@@ -23,6 +24,7 @@ type FamilyEvent = {
 const eventTypes = ['', 'Birth', 'Marriage', 'Divorce', 'Death', 'Graduation', 'Migration', 'Employment', 'Military Service', 'Anniversary', 'Family Reunion', 'Other'];
 
 export default function FamilyTimelinePage() {
+  const { t } = useLanguage();
   const [searchParams] = useSearchParams();
   const requestedFamilyId = searchParams.get('familyId');
   const requestedPersonId = searchParams.get('personId');
@@ -73,7 +75,7 @@ export default function FamilyTimelinePage() {
   }, [selectedFamily, requestedPersonId]);
 
   return (
-    <PageCard title="Family Timeline">
+    <PageCard title={t("Family Timeline")}>
       <Stack spacing={3}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
           <Autocomplete
