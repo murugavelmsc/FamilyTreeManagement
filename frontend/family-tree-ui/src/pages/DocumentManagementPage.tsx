@@ -78,15 +78,15 @@ export default function DocumentManagementPage() {
   return (
     <PageCard title={t("Document Management")}>
       <Stack spacing={2}>
-        <TextField select label="Person" value={personId} onChange={(event) => setPersonId(event.target.value)} fullWidth disabled={isLoadingPersons}>
+        <TextField select label={t("Person")} value={personId} onChange={(event) => setPersonId(event.target.value)} fullWidth disabled={isLoadingPersons}>
           {persons.map((person) => <MenuItem key={person.id} value={person.id}>{person.firstName} {person.lastName}</MenuItem>)}
         </TextField>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
           <Button component="label" variant="outlined">{file ? file.name : 'Choose document'}<input hidden type="file" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></Button>
-          <TextField label="Document name" value={documentName} onChange={(event) => setDocumentName(event.target.value)} fullWidth />
+          <TextField label={t("Document name")} value={documentName} onChange={(event) => setDocumentName(event.target.value)} fullWidth />
         </Stack>
-        <TextField label="Description" value={description} onChange={(event) => setDescription(event.target.value)} multiline minRows={2} />
-        <Box><Button variant="contained" onClick={() => void upload()}>Upload</Button></Box>
+        <TextField label={t("Description")} value={description} onChange={(event) => setDescription(event.target.value)} multiline minRows={2} />
+        <Box><Button variant="contained" onClick={() => void upload()}>{t("Upload")}</Button></Box>
         {message && <Alert severity={message === 'Document uploaded.' ? 'success' : 'error'}>{message}</Alert>}
         {isLoadingDocuments && <Stack alignItems="center" py={3}><CircularProgress /></Stack>}
         {documents.map((document) => (
@@ -95,7 +95,7 @@ export default function DocumentManagementPage() {
               <Typography>{document.documentName} · v{document.versionNumber}</Typography>
               <Typography variant="body2" color="text.secondary">{document.documentType} · {Math.ceil(document.fileSizeBytes / 1024)} KB</Typography>
             </Stack>
-            <Button variant="outlined" onClick={() => void download(document.id)}>Download</Button>
+            <Button variant="outlined" onClick={() => void download(document.id)}>{t("Download")}</Button>
           </Stack>
         ))}
       </Stack>
