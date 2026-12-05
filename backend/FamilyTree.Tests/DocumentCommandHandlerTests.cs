@@ -95,5 +95,7 @@ public class DocumentCommandHandlerTests
         {
             return Task.FromResult($"https://blob.test/{fileName}");
         }
+
+        public Task DeleteAsync(string fileUrl, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }
