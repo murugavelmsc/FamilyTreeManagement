@@ -134,7 +134,7 @@ public sealed class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordC
 
     public async Task<bool> Handle(ResetPasswordCommand request, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Token) || request.NewPassword.Length < 12)
+        if (string.IsNullOrWhiteSpace(request.Token) || string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 12)
             return false;
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request.Token)));
         var user = await _unitOfWork.Repository<User>().GetQueryable().IgnoreQueryFilters()
@@ -178,7 +178,7 @@ public sealed class ChangePasswordCommandHandler : IRequestHandler<ChangePasswor
 
     public async Task<bool> Handle(ChangePasswordCommand request, CancellationToken cancellationToken)
     {
-        if (request.UserId == Guid.Empty || request.NewPassword.Length < 12)
+        if (request.UserId == Guid.Empty || string.IsNullOrWhiteSpace(request.CurrentPassword) || string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 12)
             return false;
         var user = await _unitOfWork.Repository<User>().GetByIdAsync(request.UserId);
         if (user == null || !_passwordHasher.Verify(request.CurrentPassword, user.PasswordHash))
