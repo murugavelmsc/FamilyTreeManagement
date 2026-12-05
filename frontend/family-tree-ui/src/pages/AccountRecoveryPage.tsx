@@ -7,6 +7,8 @@ export default function AccountRecoveryPage() {
   const [email, setEmail] = useState('');
   const [token, setToken] = useState(() => new URLSearchParams(window.location.search).get('token') ?? '');
   const [newPassword, setNewPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [changedPassword, setChangedPassword] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -55,6 +57,14 @@ export default function AccountRecoveryPage() {
             <TextField label="New password (at least 12 characters)" type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} fullWidth />
             <Button variant="contained" disabled={!token.trim() || newPassword.length < 12 || !!busy} onClick={() => void run('reset', () => apiClient.post('/Auth/reset-password', { token, newPassword }), 'Password updated. You can now sign in with the new password.')}>
               {busy === 'reset' ? <CircularProgress size={20} /> : 'Reset password'}
+            </Button>
+          </Stack>
+          <Stack spacing={1.5}>
+            <Typography variant="h6">Change signed-in password</Typography>
+            <TextField label="Current password" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} fullWidth />
+            <TextField label="New password (at least 12 characters)" type="password" autoComplete="new-password" value={changedPassword} onChange={(event) => setChangedPassword(event.target.value)} fullWidth />
+            <Button variant="outlined" disabled={!currentPassword || changedPassword.length < 12 || !!busy} onClick={() => void run('change', () => apiClient.post('/Auth/change-password', { currentPassword, newPassword: changedPassword }), 'Password changed. Other active sessions have been signed out.')}>
+              {busy === 'change' ? <CircularProgress size={20} /> : 'Change password'}
             </Button>
           </Stack>
         </Stack>
