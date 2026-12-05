@@ -28,7 +28,7 @@ public sealed class EmailNotificationService : INotificationService
 
     public string Channel => "email";
 
-    public Task SendAsync(NotificationMessage message, CancellationToken cancellationToken = default)
+    public async Task SendAsync(NotificationMessage message, CancellationToken cancellationToken = default)
     {
         if (!_configuration.GetValue<bool>("Notifications:Email:Enabled") || !message.UserId.HasValue)
             return;
