@@ -36,7 +36,7 @@ public class GlobalFamilySearchQueryHandler : IRequestHandler<GlobalFamilySearch
     public async Task<IEnumerable<GlobalSearchResultDto>> Handle(GlobalFamilySearchQuery request, CancellationToken cancellationToken)
     {
         var term = request.SearchTerm.Trim();
-        var peopleQuery = _unitOfWork.Repository<Person>().GetQueryable()
+        IQueryable<Person> peopleQuery = _unitOfWork.Repository<Person>().GetQueryable()
             .Include(person => person.FamilyMemberships)
             .Include(person => person.Locations)
             .Include(person => person.Documents)
@@ -47,7 +47,7 @@ public class GlobalFamilySearchQueryHandler : IRequestHandler<GlobalFamilySearch
 
         if (!string.IsNullOrWhiteSpace(term))
         {
-            var events = _unitOfWork.Repository<FamilyEvent>().GetQueryable();
+            var familyEventsQuery = _unitOfWork.Repository<FamilyEvent>().GetQueryable();
             var matchingRelationshipTypes = Enum.GetValues<RelationshipType>()
                 .Where(value => value.ToString().Contains(term, StringComparison.OrdinalIgnoreCase))
                 .ToArray();
@@ -76,11 +76,11 @@ public class GlobalFamilySearchQueryHandler : IRequestHandler<GlobalFamilySearch
                      relationship.Person.LastName.Contains(term))) ||
                 person.RelationshipsAsSource.Any(relationship => matchingRelationshipTypes.Contains(relationship.RelationshipType)) ||
                 person.RelationshipsAsTarget.Any(relationship => matchingRelationshipTypes.Contains(relationship.RelationshipType)) ||
-                events.Any(eventItem => eventItem.PersonId == person.Id &&
+                familyEventsQuery.Any(eventItem => eventItem.PersonId == person.Id &&
                     (matchingEventTypes.Contains(eventItem.EventType) ||
                      eventItem.Title.Contains(term) ||
                      (eventItem.Description ?? string.Empty).Contains(term))) ||
-                events.Any(eventItem => eventItem.FamilyId == person.FamilyId &&
+                familyEventsQuery.Any(eventItem => eventItem.FamilyId == person.FamilyId &&
                     (matchingEventTypes.Contains(eventItem.EventType) ||
                      eventItem.Title.Contains(term) ||
                      (eventItem.Description ?? string.Empty).Contains(term)));
