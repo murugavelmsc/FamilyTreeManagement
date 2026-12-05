@@ -23,7 +23,8 @@ const personName = (person: PersonOption) => person.displayName || [person.first
 const endReasons = ['', 'Divorce', 'Widowed', 'Annulment', 'Separation'];
 
 export default function MarriageManagementPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locale = language === 'ta' ? 'ta-IN' : language === 'hi' ? 'hi-IN' : 'en-GB';
   const [families, setFamilies] = useState<FamilyOption[]>([]);
   const [family, setFamily] = useState<FamilyOption | null>(null);
   const [persons, setPersons] = useState<PersonOption[]>([]);
@@ -218,7 +219,7 @@ export default function MarriageManagementPage() {
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography variant="body2" sx={{ fontWeight: 700 }}>{first ? personName(first) : 'Unknown member'} & {second ? personName(second) : 'Unknown member'}</Typography>
                   <Typography variant="caption" color="text.secondary">
-                    {[marriage.marriagePlace || marriage.weddingLocation, marriage.marriageDate || marriage.weddingDate ? new Date(marriage.marriageDate || marriage.weddingDate!).toLocaleDateString() : 'Date not recorded'].filter(Boolean).join(' · ')}
+                    {[marriage.marriagePlace || marriage.weddingLocation, marriage.marriageDate || marriage.weddingDate ? new Date(marriage.marriageDate || marriage.weddingDate!).toLocaleDateString(locale) : t('Date not recorded')].filter(Boolean).join(' · ')}
                   </Typography>
                 </Box>
                 <Chip size="small" label={marriage.maritalStatus || (marriage.endDate ? 'Ended' : 'Recorded')} />
