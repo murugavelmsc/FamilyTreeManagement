@@ -1,6 +1,7 @@
 import { Alert, Autocomplete, Box, Button, Chip, Divider, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient } from '../services/apiClient';
 
 type FamilyOption = { id: string; familyName: string };
@@ -21,6 +22,7 @@ const accessLevels = [
 ];
 
 export default function FamilySharingPage() {
+  const { t } = useLanguage();
   const [families, setFamilies] = useState<FamilyOption[]>([]);
   const [family, setFamily] = useState<FamilyOption | null>(null);
   const [userId, setUserId] = useState('');
@@ -82,7 +84,7 @@ export default function FamilySharingPage() {
   };
 
   return (
-    <PageCard title="Family Sharing">
+    <PageCard title={t("Family Sharing")}>
       <Stack spacing={3}>
         <Typography variant="body2" color="text.secondary">
           Invite relatives to collaborate on your archive and choose what level of access they should have.
