@@ -444,9 +444,14 @@ internal static class MarriageDateRules
 
     public static bool Overlaps(DateTime? firstStart, DateTime? firstEnd, DateTime? secondStart, DateTime? secondEnd)
     {
-        var firstStartValue = firstStart?.Date ?? DateTime.MinValue;
+        // With no start date the interval cannot be placed on a timeline; do not
+        // block a new marriage based on an un-dated historical record.
+        if (!firstStart.HasValue || !secondStart.HasValue)
+            return false;
+
+        var firstStartValue = firstStart.Value.Date;
         var firstEndValue = firstEnd?.Date ?? DateTime.MaxValue;
-        var secondStartValue = secondStart?.Date ?? DateTime.MinValue;
+        var secondStartValue = secondStart.Value.Date;
         var secondEndValue = secondEnd?.Date ?? DateTime.MaxValue;
 
         return firstStartValue <= secondEndValue && secondStartValue <= firstEndValue;
