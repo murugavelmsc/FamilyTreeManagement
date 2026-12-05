@@ -1,6 +1,7 @@
 import { Box, Button, CircularProgress, Divider, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { useEffect, useMemo, useState } from 'react';
 import { apiClient } from '../services/apiClient';
+import { useLanguage } from '../i18n';
 
 type FamilyOption = { id: string; familyName: string; description?: string };
 type Person = { id: string; displayName?: string; firstName: string; middleName?: string; lastName: string; gender: string | number; dateOfBirth?: string; dateOfDeath?: string; isAlive?: boolean };
@@ -16,6 +17,7 @@ const nameOf = (person: Person) => person.displayName || [person.firstName, pers
 const formatDate = (value?: string) => value ? new Date(value).toLocaleDateString() : 'Not recorded';
 
 export default function ReportsPage() {
+  const { t } = useLanguage();
   const [families, setFamilies] = useState<FamilyOption[]>([]);
   const [familyId, setFamilyId] = useState('');
   const [reportType, setReportType] = useState<ReportType>('tree');
@@ -109,7 +111,7 @@ export default function ReportsPage() {
   return (
     <Box>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={2} sx={{ mb: 3 }}>
-        <Typography variant="h4">Family Reports</Typography>
+        <Typography variant="h4">{t('Family Reports')}</Typography>
         <Stack direction="row" spacing={1}>
           <Button variant="outlined" onClick={() => window.print()} disabled={!familyId}>Print preview</Button>
           <Button className="print-action" variant="contained" onClick={() => void downloadFamilyPdf()} disabled={!familyId || reportType !== 'tree' || isDownloadingPdf}>
