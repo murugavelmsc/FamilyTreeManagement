@@ -10,11 +10,11 @@
 **/coverage.cobertura.xml
 *.tsbuildinfo
 SQLQuery3.sql
-src/frontend/package-lock.json
+frontend/package-lock.json
 *.user
 *.suo
 *.log
 .env
 .env.*
 !.env.example
-src/backend/FamilyTree.API/appsettings.Development.json
+backend/FamilyTree.API/appsettings.Development.json

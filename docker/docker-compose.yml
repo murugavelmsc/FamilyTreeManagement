@@ -18,7 +18,7 @@ services:
   api:
     build:
       context: ..
-      dockerfile: src/backend/FamilyTree.API/Dockerfile
+      dockerfile: backend/FamilyTree.API/Dockerfile
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=FamilyTreeDB;User Id=sa;Password=${SA_PASSWORD:?Set SA_PASSWORD in docker/.env};TrustServerCertificate=True;
@@ -35,7 +35,7 @@ services:
 
   ui:
     build:
-      context: ../src/frontend/family-tree-ui
+      context: ../frontend/family-tree-ui
       dockerfile: Dockerfile
     ports:
       - "5173:80"

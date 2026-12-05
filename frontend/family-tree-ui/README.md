@@ -46,4 +46,4 @@ npm run preview
 - `src/store/` — Redux state
 - `src/app/theme.ts` and `src/styles.css` — shared design system
 
-See the [root README](../../../README.md) for the full-stack setup and the [system documentation](../../../docs/System-Documentation.md) for feature details.
+See the [root README](../../README.md) for the full-stack setup and the [system documentation](../../docs/System-Documentation.md) for feature details.

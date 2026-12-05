@@ -31,9 +31,9 @@ Introduce `PersonAncestor(AncestorId, DescendantId, Depth)` only after productio
 
 ## Database Provisioning (Code-first)
 1. Add migration:
-   `dotnet ef migrations add <Name> --project src/backend/FamilyTree.Infrastructure/FamilyTree.Infrastructure.csproj --startup-project src/backend/FamilyTree.API/FamilyTree.API.csproj --context FamilyTreeDbContext --output-dir Data/Migrations`
+   `dotnet ef migrations add <Name> --project backend/FamilyTree.Infrastructure/FamilyTree.Infrastructure.csproj --startup-project backend/FamilyTree.API/FamilyTree.API.csproj --context FamilyTreeDbContext --output-dir Data/Migrations`
 2. Generate SQL script:
-   `dotnet ef migrations script --project src/backend/FamilyTree.Infrastructure/FamilyTree.Infrastructure.csproj --startup-project src/backend/FamilyTree.API/FamilyTree.API.csproj --context FamilyTreeDbContext -o database/03-ef-initial-migration.sql`
+   `dotnet ef migrations script --project backend/FamilyTree.Infrastructure/FamilyTree.Infrastructure.csproj --startup-project backend/FamilyTree.API/FamilyTree.API.csproj --context FamilyTreeDbContext -o database/03-ef-initial-migration.sql`
 
 ## Residual Package Warnings
 Current NuGet advisories still report warnings for:

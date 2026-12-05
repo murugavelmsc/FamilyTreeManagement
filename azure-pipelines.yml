@@ -16,11 +16,11 @@ stages:
       inputs:
         packageType: sdk
         version: 10.0.x
-    - script: dotnet restore FamilyTree.sln
+    - script: dotnet restore backend/FamilyTree.sln
       displayName: Restore
-    - script: dotnet build FamilyTree.sln --configuration $(buildConfiguration) --no-restore
+    - script: dotnet build backend/FamilyTree.sln --configuration $(buildConfiguration) --no-restore
       displayName: Build
-    - script: dotnet test src/backend/FamilyTree.Tests/FamilyTree.Tests.csproj --configuration $(buildConfiguration) --collect:"XPlat Code Coverage"
+    - script: dotnet test backend/FamilyTree.Tests/FamilyTree.Tests.csproj --configuration $(buildConfiguration) --collect:"XPlat Code Coverage"
       displayName: Test
 
   - job: Frontend
@@ -29,7 +29,7 @@ stages:
       inputs:
         versionSpec: '20.x'
     - script: |
-        cd src/frontend/family-tree-ui
+        cd frontend/family-tree-ui
         npm install
         npm run build
       displayName: Build UI

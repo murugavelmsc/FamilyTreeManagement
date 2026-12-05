@@ -53,7 +53,7 @@ The API listens at `http://localhost:5000`; in Development, its Swagger UI is at
 In a second terminal:
 
 ```powershell
-Set-Location src/frontend/family-tree-ui
+Set-Location frontend/family-tree-ui
 npm ci
 $env:VITE_API_BASE_URL = "http://localhost:5000/api/v1.0"
 npm run dev
@@ -71,27 +71,27 @@ docker compose --env-file docker/.env -f docker/docker-compose.yml down
 
 ### Run the API directly
 
-Start SQL Server and Redis separately, then follow the local configuration steps in the [backend guide](src/backend/README.md). The API launch profile uses `https://localhost:56082` and `http://localhost:56083`.
+Start SQL Server and Redis separately, then follow the local configuration steps in the [backend guide](backend/README.md). The API launch profile uses `https://localhost:56082` and `http://localhost:56083`.
 
 ## Build and test
 
 From the repository root:
 
 ```powershell
-dotnet restore FamilyTree.sln
-dotnet build FamilyTree.sln
-dotnet test FamilyTree.sln
+dotnet restore backend/FamilyTree.sln
+dotnet build backend/FamilyTree.sln
+dotnet test backend/FamilyTree.sln
 ```
 
 Build the web application:
 
 ```powershell
-Set-Location src/frontend/family-tree-ui
+Set-Location frontend/family-tree-ui
 npm ci
 npm run build
 ```
 
-See the [frontend guide](src/frontend/family-tree-ui/README.md) for Vite configuration and production builds.
+See the [frontend guide](frontend/family-tree-ui/README.md) for Vite configuration and production builds.
 
 ## Repository map
 
@@ -99,15 +99,15 @@ See the [frontend guide](src/frontend/family-tree-ui/README.md) for Vite configu
 database/                       SQL schema and supporting scripts
 docker/                         Compose definition and environment template
 docs/                           API, system, and production documentation
-src/backend/                    API, domain, application, infrastructure, and tests
-src/frontend/family-tree-ui/    React application
-FamilyTree.sln                  Backend solution
+backend/                        API, domain, application, infrastructure, tests, and solution
+frontend/family-tree-ui/        React application
 ```
 
 ## Documentation
 
-- [Backend development](src/backend/README.md)
-- [Frontend development](src/frontend/family-tree-ui/README.md)
+- [Backend development](backend/README.md)
+- [Backend solution](backend/FamilyTree.sln)
+- [Frontend development](frontend/family-tree-ui/README.md)
 - [System documentation](docs/System-Documentation.md)
 - [Detailed feature and API reference](docs/Family_Tree_Management_Documentation.md)
 - [API examples](docs/API-Samples.md)
