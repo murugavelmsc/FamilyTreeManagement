@@ -1,6 +1,7 @@
 import { Button, Chip, Divider, Stack, TextField, Typography } from '@mui/material';
 import { useState } from 'react';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient } from '../services/apiClient';
 
 type SearchResult = {
@@ -17,6 +18,7 @@ type SearchResult = {
 };
 
 export default function GlobalSearchPage() {
+  const { t } = useLanguage();
   const [searchTerm, setSearchTerm] = useState('');
   const [familyId, setFamilyId] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
@@ -44,7 +46,7 @@ export default function GlobalSearchPage() {
   };
 
   return (
-    <PageCard title="Family Search">
+    <PageCard title={t("Family Search")}>
       <Stack spacing={2}>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
           <TextField label="Search name, location, occupation, event" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} fullWidth />
