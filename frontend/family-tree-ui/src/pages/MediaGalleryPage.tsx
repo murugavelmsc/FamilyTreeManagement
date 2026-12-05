@@ -1,6 +1,7 @@
 import { Alert, Autocomplete, Box, Button, Card, CardContent, Chip, Divider, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient } from '../services/apiClient';
 
 type FamilyOption = { id: string; familyName: string };
@@ -20,6 +21,7 @@ const mediaTypes = [
 const personName = (person: PersonOption) => person.displayName || [person.firstName, person.middleName, person.lastName].filter(Boolean).join(' ');
 
 export default function MediaGalleryPage() {
+  const { t } = useLanguage();
   const [families, setFamilies] = useState<FamilyOption[]>([]);
   const [family, setFamily] = useState<FamilyOption | null>(null);
   const [persons, setPersons] = useState<PersonOption[]>([]);
@@ -92,7 +94,7 @@ export default function MediaGalleryPage() {
   };
 
   return (
-    <PageCard title="Photos & Media">
+    <PageCard title={t("Photos & Media")}>
       <Stack spacing={3}>
         <Typography variant="body2" color="text.secondary">
           Keep family photographs, recordings and important scanned documents together in one archive.
