@@ -25,7 +25,8 @@ public sealed class AddPersonFullTextSearch : Migration
                          WHERE [object_id] = OBJECT_ID(N'dbo.Persons') AND [is_primary_key] = 1);
                     IF @PersonPrimaryKey IS NOT NULL
                     BEGIN
-                        DECLARE @CreatePersonFullText nvarchar(max) =
+                        DECLARE @CreatePersonFullText nvarchar(max);
+                        SET @CreatePersonFullText =
                             N'CREATE FULLTEXT INDEX ON [dbo].[Persons] ' +
                             N'([FirstName] LANGUAGE 1033, [MiddleName] LANGUAGE 1033, [LastName] LANGUAGE 1033, ' +
                             N'[Biography] LANGUAGE 1033, [Occupation] LANGUAGE 1033, [Education] LANGUAGE 1033) ' +
