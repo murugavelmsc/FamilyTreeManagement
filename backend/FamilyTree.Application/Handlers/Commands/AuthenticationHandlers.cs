@@ -102,9 +102,34 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponseDt
             .GetQueryable()
             .FirstOrDefaultAsync(x => x.Email == normalizedEmail && x.IsActive, cancellationToken);
 
-        if (user == null || !_passwordHasher.Verify(request.Password, user.PasswordHash))
-        {
+        if (user == null)
             throw new UnauthorizedAccessException("Invalid credentials.");
+
+        var now = DateTime.UtcNow;
+        if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > now)
+            throw new UnauthorizedAccessException("Account is temporarily locked. Try again later.");
+
+        if (!_passwordHasher.Verify(request.Password, user.PasswordHash))
+        {
+            user.FailedLoginAttempts++;
+            if (user.FailedLoginAttempts >= 5)
+            {
+                user.FailedLoginAttempts = 0;
+                user.LockoutEnd = now.AddMinutes(15);
+            }
+            user.UpdatedDate = now;
+            await _unitOfWork.Repository<User>().UpdateAsync(user);
+            await _unitOfWork.SaveChangesAsync();
+            throw new UnauthorizedAccessException("Invalid credentials.");
+        }
+
+        if (user.FailedLoginAttempts != 0 || user.LockoutEnd.HasValue)
+        {
+            user.FailedLoginAttempts = 0;
+            user.LockoutEnd = null;
+            user.UpdatedDate = now;
+            await _unitOfWork.Repository<User>().UpdateAsync(user);
+            await _unitOfWork.SaveChangesAsync();
         }
 
         var roles = await _unitOfWork.Repository<UserRole>()
