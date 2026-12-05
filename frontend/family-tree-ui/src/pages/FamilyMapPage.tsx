@@ -4,6 +4,7 @@ import { MapContainer, Marker, Popup, TileLayer, Polyline, useMap } from 'react-
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient } from '../services/apiClient';
 
 type FamilyOption = { id: string; familyName: string };
@@ -48,6 +49,7 @@ function createMarkerIcon(locationType?: string) {
 }
 
 export default function FamilyMapPage() {
+  const { t } = useLanguage();
   const [families, setFamilies] = useState<FamilyOption[]>([]);
   const [family, setFamily] = useState<FamilyOption | null>(null);
   const [locations, setLocations] = useState<LocationItem[]>([]);
@@ -84,7 +86,7 @@ export default function FamilyMapPage() {
   const center = positions[0] || [20, 0];
 
   return (
-    <PageCard title="Family Map">
+    <PageCard title={t("Family Map")}>
       <Stack spacing={2.5}>
         <Box>
           <Typography variant="body2" color="text.secondary">
