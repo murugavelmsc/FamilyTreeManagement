@@ -89,6 +89,10 @@ public class ShareFamilyCommandHandler : IRequestHandler<ShareFamilyCommand, Fam
     {
         if (request.ExpiryDate.HasValue && request.ExpiryDate.Value <= DateTime.UtcNow)
             throw new InvalidOperationException("Family access expiry must be in the future.");
+        if (await _unitOfWork.Repository<Family>().GetByIdAsync(request.FamilyId) == null)
+            throw new InvalidOperationException("The selected family was not found.");
+        if (await _unitOfWork.Repository<User>().GetByIdAsync(request.SharedWithUserId) == null)
+            throw new InvalidOperationException("The invited user was not found.");
 
         var existingSharing = await _unitOfWork.Repository<FamilySharing>().GetQueryable()
             .IgnoreQueryFilters()
