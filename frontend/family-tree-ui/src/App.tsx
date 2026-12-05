@@ -50,6 +50,8 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-r
 import { logout, restoreSession } from './store/authSlice';
 import { AppDispatch, RootState } from './store/store';
 import { useDispatch, useSelector } from 'react-redux';
+import { apiClient } from './services/apiClient';
+import { LanguageProvider, translate, type LanguageCode } from './i18n';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const AccountRecoveryPage = lazy(() => import('./pages/AccountRecoveryPage'));
@@ -73,16 +75,8 @@ const DocumentManagementPage = lazy(() => import('./pages/DocumentManagementPage
 const GenerationManagementPage = lazy(() => import('./pages/GenerationManagementPage'));
 const AdministrationPage = lazy(() => import('./pages/AdministrationPage'));
 
-export type LanguageCode = 'en' | 'ta' | 'hi';
-
 const languageStorageKey = 'family-tree-language';
 const navigationWidth = 264;
-
-const navText: Record<LanguageCode, { title: string; login: string; language: string }> = {
-  en: { title: 'Family Tree Management', login: 'Sign in', language: 'Language' },
-  ta: { title: 'குடும்ப மர நிர்வாகம்', login: 'உள்நுழை', language: 'மொழி' },
-  hi: { title: 'फैमिली ट्री प्रबंधन', login: 'लॉगिन', language: 'भाषा' }
-};
 
 type NavigationItem = {
   label: string;
@@ -141,9 +135,9 @@ export default function App() {
   });
   const [compactMode, setCompactMode] = useState(() => localStorage.getItem('family-tree-compact') === 'true');
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const text = useMemo(() => navText[language], [language]);
+  const text = useMemo(() => ({ title: translate(language, 'Family Tree Management'), login: translate(language, 'Sign in'), language: translate(language, 'Language') }), [language]);
   const activeItem = navigationSections.flatMap((section) => section.items).find((item) => item.path === location.pathname);
-  const pageTitle = activeItem?.label ?? (location.pathname === '/login' ? text.login : text.title);
+  const pageTitle = activeItem ? translate(language, activeItem.label) : (location.pathname === '/login' ? text.login : text.title);
 
   useEffect(() => {
     void dispatch(restoreSession());
@@ -152,6 +146,20 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(languageStorageKey, language);
   }, [language]);
+
+  useEffect(() => {
+    if (!initialized || !token) return;
+    let active = true;
+    apiClient.get<{ language: string }>('/user-preferences/language')
+      .then((response) => {
+        const saved = response.data.language;
+        if (active && (saved === 'en' || saved === 'ta' || saved === 'hi')) setLanguage(saved);
+      })
+      .catch(() => {
+        // Keep the browser fallback when the preference endpoint is not available.
+      });
+    return () => { active = false; };
+  }, [initialized, token]);
 
   useEffect(() => {
     const handleSearchShortcut = (event: KeyboardEvent) => {
@@ -175,7 +183,13 @@ export default function App() {
   }, []);
 
   const handleLanguageChange = (event: SelectChangeEvent) => {
-    setLanguage(event.target.value as LanguageCode);
+    const nextLanguage = event.target.value as LanguageCode;
+    setLanguage(nextLanguage);
+    if (token) {
+      void apiClient.put('/user-preferences/language', { language: nextLanguage }).catch(() => {
+        // The browser preference remains active if the API is temporarily unavailable.
+      });
+    }
   };
 
   const renderNavigation = () => (
@@ -191,7 +205,7 @@ export default function App() {
       <Box className="sidebar-scroll">
         {navigationSections.map((section) => (
           <Box key={section.label} className="nav-section">
-            <Typography className="nav-section-label">{section.label}</Typography>
+            <Typography className="nav-section-label">{translate(language, section.label)}</Typography>
             <List disablePadding>
               {section.items.map((item) => (
                 <ListItemButton
@@ -203,7 +217,7 @@ export default function App() {
                   className="nav-item"
                 >
                   <ListItemIcon>{item.icon}</ListItemIcon>
-                  <ListItemText primary={item.label} />
+                  <ListItemText primary={translate(language, item.label)} />
                 </ListItemButton>
               ))}
             </List>
@@ -211,13 +225,14 @@ export default function App() {
         ))}
       </Box>
       <Box className="sidebar-note">
-        <Typography variant="caption" className="sidebar-note-kicker">MADE FOR FAMILIES</Typography>
-        <Typography variant="body2">Keep the stories that bring you together.</Typography>
+        <Typography variant="caption" className="sidebar-note-kicker">{translate(language, "MADE FOR FAMILIES")}</Typography>
+        <Typography variant="body2">{translate(language, "Keep the stories that bring you together.")}</Typography>
       </Box>
     </Box>
   );
 
   return (
+    <LanguageProvider language={language}>
     <Box className={compactMode ? 'app-frame compact-mode' : 'app-frame'}>
       <AppBar
         position="fixed"
@@ -231,7 +246,7 @@ export default function App() {
         <Toolbar className="topbar-toolbar">
           {!isDesktop && (
             <IconButton
-              aria-label="Open navigation"
+              aria-label={translate(language, "Open navigation")}
               onClick={() => setMobileDrawerOpen(true)}
               className="mobile-menu-button"
             >
@@ -239,7 +254,7 @@ export default function App() {
             </IconButton>
           )}
           <Box className="topbar-heading">
-            <Typography variant="overline">FAMILY ARCHIVE</Typography>
+            <Typography variant="overline">{translate(language, "FAMILY ARCHIVE")}</Typography>
             <Typography variant="subtitle1">{pageTitle}</Typography>
           </Box>
           <Box className="topbar-spacer" />
@@ -249,9 +264,9 @@ export default function App() {
             variant="outlined"
             startIcon={<SearchRounded />}
             className="topbar-search"
-            aria-label="Search family archive"
+            aria-label={translate(language, "Search family archive")}
           >
-            <span className="search-label">Search your archive</span>
+            <span className="search-label">{translate(language, 'Search your archive')}</span>
             <span className="search-shortcut">Ctrl K</span>
           </Button>
           <Select
@@ -261,16 +276,16 @@ export default function App() {
             className="language-select"
             aria-label={text.language}
           >
-            <MenuItem value="en">EN</MenuItem>
+            <MenuItem value="en">English</MenuItem>
             <MenuItem value="ta">தமிழ்</MenuItem>
             <MenuItem value="hi">हिन्दी</MenuItem>
           </Select>
           {token ? (
             <Stack direction="row" spacing={1} alignItems="center" className="account-controls">
               <Avatar className="account-avatar">{email?.charAt(0).toUpperCase() ?? 'U'}</Avatar>
-              <Typography className="account-email">{email ?? 'Your account'}</Typography>
-              <Tooltip title="Sign out">
-                <IconButton aria-label="Sign out" onClick={() => dispatch(logout())} className="logout-button">
+              <Typography className="account-email">{email ?? translate(language, 'Your account')}</Typography>
+              <Tooltip title={translate(language, "Sign out")}>
+                <IconButton aria-label={translate(language, "Sign out")} onClick={() => dispatch(logout())} className="logout-button">
                   <LogoutRounded />
                 </IconButton>
               </Tooltip>
@@ -297,11 +312,11 @@ export default function App() {
         <Box className="app-content page-enter">
           {!initialized ? (
             <Box className="route-loading">
-              <CircularProgress size={28} aria-label="Restoring your session" />
-              <Typography variant="body2" color="text.secondary">Preparing your family archive…</Typography>
+              <CircularProgress size={28} aria-label={translate(language, "Restoring your session")} />
+              <Typography variant="body2" color="text.secondary">{translate(language, "Preparing your family archive…")}</Typography>
             </Box>
           ) : (
-            <Suspense fallback={<Box className="route-loading"><CircularProgress size={26} aria-label="Loading page" /></Box>}>
+            <Suspense fallback={<Box className="route-loading"><CircularProgress size={26} aria-label={translate(language, "Loading page")} /></Box>}>
               <Routes>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/login" element={<LoginPage />} />
@@ -333,5 +348,6 @@ export default function App() {
         </Box>
       </Box>
     </Box>
+    </LanguageProvider>
   );
 }
