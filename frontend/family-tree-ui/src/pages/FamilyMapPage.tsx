@@ -101,7 +101,7 @@ export default function FamilyMapPage() {
             getOptionLabel={(option) => option.familyName}
             isOptionEqualToValue={(option, value) => option.id === value.id}
             fullWidth
-            renderInput={(params) => <TextField {...params} label="Select family" placeholder="Search family names" />}
+            renderInput={(params) => <TextField {...params} label={t("Select family")} placeholder={t("Search family names")} />}
           />
           <Button variant="contained" onClick={() => void loadMap()} disabled={!family || isLoading} sx={{ minWidth: 132, minHeight: 42 }}>
             {isLoading ? 'Loading…' : 'Load map'}
@@ -132,7 +132,7 @@ export default function FamilyMapPage() {
         </Box>
         {locations.length > 0 ? (
           <Stack spacing={1}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Mapped places</Typography>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{t("Mapped places")}</Typography>
             {locations.map((location) => (
               <Paper key={location.id} variant="outlined" sx={{ p: 1.5, borderRadius: 2, display: 'flex', alignItems: { sm: 'center' }, flexDirection: { xs: 'column', sm: 'row' }, gap: 1.25 }}>
                 <Chip size="small" label={(location.locationType || 'Location').replace(/([A-Z])/g, ' $1').trim()} />
