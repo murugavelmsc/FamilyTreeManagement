@@ -37,7 +37,7 @@ public sealed class AddPersonFullTextSearch : Migration
                 IF ERROR_MESSAGE() NOT LIKE N'%Full-Text Search is not installed%'
                     THROW;
                 PRINT N'SQL Server Full-Text Search is unavailable; using relational search instead.';
-            END
+            END CATCH
             """, suppressTransaction: true);
     }
 
@@ -56,7 +56,7 @@ public sealed class AddPersonFullTextSearch : Migration
             BEGIN CATCH
                 IF ERROR_MESSAGE() NOT LIKE N'%Full-Text Search is not installed%'
                     THROW;
-            END
+            END CATCH
             """, suppressTransaction: true);
     }
 }
