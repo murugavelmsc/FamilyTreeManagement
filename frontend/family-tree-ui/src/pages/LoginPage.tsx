@@ -5,7 +5,7 @@ import { Alert, Box, Button, CircularProgress, IconButton, InputAdornment, Stack
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import PageCard from '../components/PageCard';
 import { AppDispatch } from '../store/store';
 import { login } from '../store/authSlice';
@@ -94,6 +94,9 @@ export default function LoginPage() {
               </Button>
             </Stack>
           </form>
+          <Button component={Link} to="/account-recovery" variant="text" size="small" sx={{ alignSelf: 'flex-start' }}>
+            Forgot password or need to verify your email?
+          </Button>
         </Stack>
       </PageCard>
     </Box>
