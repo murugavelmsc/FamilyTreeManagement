@@ -9,6 +9,49 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FamilyTree.Application.Handlers.Commands;
 
+public sealed class ResendEmailVerificationCommandHandler : IRequestHandler<ResendEmailVerificationCommand, bool>
+{
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IEmailSender _emailSender;
+    private readonly ILogger<ResendEmailVerificationCommandHandler> _logger;
+
+    public ResendEmailVerificationCommandHandler(
+        IUnitOfWork unitOfWork,
+        IEmailSender emailSender,
+        ILogger<ResendEmailVerificationCommandHandler> logger)
+    {
+        _unitOfWork = unitOfWork;
+        _emailSender = emailSender;
+        _logger = logger;
+    }
+
+    public async Task<bool> Handle(ResendEmailVerificationCommand request, CancellationToken cancellationToken)
+    {
+        var email = request.Email.Trim().ToLowerInvariant();
+        var user = await _unitOfWork.Repository<User>().GetQueryable()
+            .FirstOrDefaultAsync(item => item.Email == email && item.IsActive && !item.EmailConfirmed, cancellationToken);
+        if (user == null) return true;
+
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        user.EmailVerificationTokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+        user.EmailVerificationTokenExpiresAt = DateTime.UtcNow.AddHours(24);
+        user.UpdatedDate = DateTime.UtcNow;
+        await _unitOfWork.Repository<User>().UpdateAsync(user);
+        await _unitOfWork.SaveChangesAsync();
+
+        try
+        {
+            await _emailSender.SendAsync(user.Email, "Verify your Family Tree account",
+                $"Verify your email within 24 hours using this token: {token}", cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Email verification delivery failed for user {UserId}.", user.Id);
+        }
+        return true;
+    }
+}
+
 public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailCommand, bool>
 {
     private readonly IUnitOfWork _unitOfWork;
