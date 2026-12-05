@@ -103,11 +103,26 @@ public class AuditLogsController : ControllerBase
             .Where(item => item.FamilyId == familyId)
             .Select(item => item.Id)
             .ToListAsync(cancellationToken);
+        var documentIds = await _dbContext.Documents.IgnoreQueryFilters().AsNoTracking()
+            .Where(item => personIds.Contains(item.PersonId))
+            .Select(item => item.Id)
+            .ToListAsync(cancellationToken);
+        var addressIds = await _dbContext.Addresses.IgnoreQueryFilters().AsNoTracking()
+            .Where(item => personIds.Contains(item.PersonId))
+            .Select(item => item.Id)
+            .ToListAsync(cancellationToken);
+        var relationshipIds = await _dbContext.Relationships.IgnoreQueryFilters().AsNoTracking()
+            .Where(item => personIds.Contains(item.PersonId) || personIds.Contains(item.RelatedPersonId))
+            .Select(item => item.Id)
+            .ToListAsync(cancellationToken);
 
         relatedEntityIds.UnionWith(marriageIds);
         relatedEntityIds.UnionWith(eventIds);
         relatedEntityIds.UnionWith(mediaIds);
         relatedEntityIds.UnionWith(locationIds);
+        relatedEntityIds.UnionWith(documentIds);
+        relatedEntityIds.UnionWith(addressIds);
+        relatedEntityIds.UnionWith(relationshipIds);
 
         var safePage = Math.Max(1, pageNumber);
         var safeSize = Math.Clamp(pageSize, 1, 200);
