@@ -7,6 +7,9 @@
 ## Secrets and Configuration
 - `JwtSettings:SecretKey` is empty in `appsettings.json` and the API refuses to start without a value of at least 32 bytes. Set it with `dotnet user-secrets`, an environment variable (`JwtSettings__SecretKey`) or a secret store.
 - Docker Compose reads `SA_PASSWORD` and `JWT_SECRET_KEY` from `docker/.env` (copy `docker/.env.example`). Do not commit `.env`.
+- `database/02-seed-data.sql` does not create an administrator account. Provision the first Admin with temporary `BootstrapAdmin__*` deployment secrets as documented in the backend README, then remove those settings.
+- If an administrator account was created from an older seed script, disable or remove that account and revoke its sessions in the existing database; changing the seed script does not alter an already-provisioned database.
+- Rotate any previously exposed JWT/database credentials in the corresponding service and deployment secret store; do not replace them with values committed to configuration files.
 - Swagger is enabled only in Development, or when `Swagger:Enabled` is `true`.
 - The Hangfire dashboard at `/hangfire` is open to a signed-in `Admin`; in Development it is also open to requests from the same machine.
 

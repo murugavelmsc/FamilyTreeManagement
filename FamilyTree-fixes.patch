@@ -545,21 +545,6 @@ index c1fe709..012df41 100644
        .withAutomaticReconnect()
        .configureLogging(LogLevel.Warning)
        .build();
-diff --git a/src/frontend/family-tree-ui/src/pages/LoginPage.tsx b/src/frontend/family-tree-ui/src/pages/LoginPage.tsx
-index 689230e..b52722d 100644
---- a/src/frontend/family-tree-ui/src/pages/LoginPage.tsx
-+++ b/src/frontend/family-tree-ui/src/pages/LoginPage.tsx
-@@ -9,8 +9,8 @@ import { login } from '../store/authSlice';
- export default function LoginPage() {
-   const dispatch = useDispatch<AppDispatch>();
-   const navigate = useNavigate();
--  const [email, setEmail] = useState('admin@familytree.local');
--  const [password, setPassword] = useState('Admin@123');
-+  const [email, setEmail] = useState('');
-+  const [password, setPassword] = useState('');
-   const [error, setError] = useState<string | null>(null);
-   const [isSubmitting, setIsSubmitting] = useState(false);
- 
 diff --git a/src/frontend/family-tree-ui/src/services/apiClient.ts b/src/frontend/family-tree-ui/src/services/apiClient.ts
 index 713b2c8..d26e97c 100644
 --- a/src/frontend/family-tree-ui/src/services/apiClient.ts

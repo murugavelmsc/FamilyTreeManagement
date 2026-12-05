@@ -7,8 +7,8 @@ POST /api/v1.0/Auth/login
 Request
 ```json
 {
-  "email": "admin@familytree.local",
-  "password": "Admin@123"
+  "email": "user@example.com",
+  "password": "<your-password>"
 }
 ```
 
@@ -16,9 +16,9 @@ Response
 ```json
 {
   "userId": "d3f65af1-4d75-4f8c-b4cf-a51b7d89fcd5",
-  "email": "admin@familytree.local",
+  "email": "user@example.com",
   "token": "<jwt>",
-  "roles": ["Admin"]
+  "roles": ["User"]
 }
 ```
 

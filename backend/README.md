@@ -20,10 +20,29 @@ Recommended: use .NET user-secrets from the repository root:
 dotnet user-secrets init --project backend/FamilyTree.API/FamilyTree.API.csproj
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=FamilyTreeDB;Trusted_Connection=True;TrustServerCertificate=True;" --project backend/FamilyTree.API/FamilyTree.API.csproj
 dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379" --project backend/FamilyTree.API/FamilyTree.API.csproj
-dotnet user-secrets set "JwtSettings:SecretKey" "<replace-with-a-random-key-of-at-least-32-characters>" --project backend/FamilyTree.API/FamilyTree.API.csproj
+$key = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+dotnet user-secrets set "JwtSettings:SecretKey" $key --project backend/FamilyTree.API/FamilyTree.API.csproj
+Remove-Variable key
 ```
 
 Alternatively, copy `appsettings.Development.example.json` to `appsettings.Development.json` and add the connection strings and your own JWT key. Do not commit the resulting local file or real secret values.
+
+### Provision the first platform administrator
+
+The SQL seed scripts create platform roles but do not create an administrator account. For the first deployment only, provide these settings through a secret manager or environment variables:
+
+```powershell
+$env:BootstrapAdmin__Email = "admin@example.com"
+$env:BootstrapAdmin__Password = "<unique-random-password-of-at-least-16-characters>"
+$env:BootstrapAdmin__FirstName = "Platform"
+$env:BootstrapAdmin__LastName = "Administrator"
+```
+
+The API creates this user with both `Admin` and `User` roles after migrations run, only when no Admin assignment exists. It will not promote an existing user. Remove all `BootstrapAdmin__*` values from the deployment immediately after the first administrator has been created. The password is hashed before it is stored; never put the password in source control or logs.
+
+Run a single API instance during this one-time bootstrap. If an Admin already exists in the database, the supplied bootstrap values are ignored and a warning is logged.
+
+If a JWT key or database credential has been exposed, rotate it in the deployment secret store and the corresponding JWT/database service, then restart all API instances. JWT rotation invalidates outstanding access tokens. Keep local Development secrets in git-ignored configuration or user-secrets.
 
 ## Run
 

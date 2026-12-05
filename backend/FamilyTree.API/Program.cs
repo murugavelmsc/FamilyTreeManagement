@@ -45,6 +45,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<IFamilyAccessService, FamilyAccessService>();
 builder.Services.AddScoped<FamilyAccessFilter>();
+builder.Services.AddScoped<InitialAdminProvisioner>();
 
 // Add AutoMapper
 builder.Services.AddAutoMapper(typeof(MappingProfile));
@@ -384,6 +385,8 @@ using (var scope = app.Services.CreateScope())
         {
             Log.Information("Database is up to date. No pending migrations.");
         }
+
+        await services.GetRequiredService<InitialAdminProvisioner>().ProvisionAsync();
     }
     catch (Exception ex)
     {

@@ -2,9 +2,9 @@ USE FamilyTreeDB;
 GO
 
 DECLARE @AdminRoleId UNIQUEIDENTIFIER = NEWID();
+DECLARE @UserRoleId UNIQUEIDENTIFIER = NEWID();
 DECLARE @FamilyManagerRoleId UNIQUEIDENTIFIER = NEWID();
 DECLARE @ViewerRoleId UNIQUEIDENTIFIER = NEWID();
-DECLARE @AdminUserId UNIQUEIDENTIFIER = NEWID();
 DECLARE @FamilyId UNIQUEIDENTIFIER = NEWID();
 DECLARE @FatherId UNIQUEIDENTIFIER = NEWID();
 DECLARE @MotherId UNIQUEIDENTIFIER = NEWID();
@@ -13,14 +13,9 @@ DECLARE @ChildId UNIQUEIDENTIFIER = NEWID();
 INSERT INTO Roles (RoleId, Name, Description, CreatedDate, IsDeleted)
 VALUES
 (@AdminRoleId, 'Admin', 'System administrator', SYSUTCDATETIME(), 0),
+(@UserRoleId, 'User', 'Standard platform user', SYSUTCDATETIME(), 0),
 (@FamilyManagerRoleId, 'FamilyManager', 'Can manage families', SYSUTCDATETIME(), 0),
 (@ViewerRoleId, 'Viewer', 'Read-only role', SYSUTCDATETIME(), 0);
-
-INSERT INTO Users (UserId, Email, PasswordHash, FirstName, LastName, IsActive, CreatedDate, IsDeleted)
-VALUES (@AdminUserId, 'admin@familytree.local', '$2a$11$VXO9PSEuP9fP2R1aF3Y3Vu3cQe8jQV0sG0LoX2FKWw8Ljx6ezv4yu', 'System', 'Admin', 1, SYSUTCDATETIME(), 0);
-
-INSERT INTO UserRoles (UserRoleId, UserId, RoleId, CreatedDate, IsDeleted)
-VALUES (NEWID(), @AdminUserId, @AdminRoleId, SYSUTCDATETIME(), 0);
 
 INSERT INTO Families (FamilyId, FamilyName, Description, CreatedDate, IsDeleted)
 VALUES (@FamilyId, 'Johnson Family', 'Sample seeded family', SYSUTCDATETIME(), 0);

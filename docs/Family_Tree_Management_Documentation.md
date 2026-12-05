@@ -334,7 +334,7 @@ Every result excludes the selected person and removes duplicates. Cousins no lon
 - Event types and permissions are available to the administration UI.
 - Local UI settings are stored in browser local storage.
 - **[NEW]** An administrator cannot deactivate themselves, and the last active Admin cannot be removed or deactivated.
-- **[NEW]** The first Admin is created by a secure deployment step, with no hard-coded password.
+- **[CODE]** The first Admin can be provisioned from temporary `BootstrapAdmin__*` deployment secrets after migrations. The SQL seed creates roles only and does not create an admin user.
 - **[CODE]** Administration and audit endpoints use the `AdminOnly` policy. Deactivation and role changes update the user's security stamp, so existing access tokens stop working.
 - **[FIX]** Built-in relationship and event types cannot be edited or deleted. A custom relationship type is a label mapped to a basic category. A type in use can be deactivated but not deleted.
 
@@ -825,7 +825,7 @@ Read from the source in the GitHub repository on 5 December 2026. The code was n
 | Invitations and notification preferences | Open | Not in the code |
 | Built-in and custom relationship types | Partial | Built-in types cannot be edited; custom types are not mapped to a category |
 
-Items marked "Done in patch" are in `FamilyTree-fixes.patch`. The C# changes were not compiled (no .NET SDK was available) and the new tests were not run; the frontend type-checks and builds. Also open: `database/02-seed-data.sql` creates `admin@familytree.local` with a published sample password, and the sign-in page no longer pre-fills it.
+Items marked "Done in patch" are in `FamilyTree-fixes.patch`. Earlier verification did not compile the C# changes or run the tests; validation results for the current source are reported separately. The API sample no longer contains a seeded administrator login.
 
 ### Not checked
 

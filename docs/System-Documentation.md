@@ -268,7 +268,7 @@ Administrators can list/create relationship types.
 Event types and permissions are available to the administration UI.
 Local UI settings are stored in browser local storage.
 [NEW] An administrator cannot deactivate themselves, and the last active Admin cannot be removed or deactivated.
-[NEW] The first Admin is created by a secure deployment step, with no hard-coded password.
+[CODE] The first Admin can be provisioned after migrations using temporary `BootstrapAdmin__*` deployment secrets; no administrator password is included in the seed SQL.
 [FIX] Built-in relationship and event types cannot be edited or deleted. A custom relationship type is a label mapped to a basic category. A type in use can be deactivated but not deleted.
 4. Database Table Structure
 
