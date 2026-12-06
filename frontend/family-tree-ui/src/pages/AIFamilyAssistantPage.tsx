@@ -24,6 +24,7 @@ export default function AIFamilyAssistantPage() {
   const [family, setFamily] = useState<Family | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [events, setEvents] = useState<FamilyEvent[]>([]);
+  const [relationshipHierarchy, setRelationshipHierarchy] = useState<unknown>(null);
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
   const [task, setTask] = useState('question');
   const [prompt, setPrompt] = useState('');
@@ -41,16 +42,18 @@ export default function AIFamilyAssistantPage() {
   }, [t]);
 
   useEffect(() => {
-    if (!family) { setPeople([]); setEvents([]); return; }
+    if (!family) { setPeople([]); setEvents([]); setRelationshipHierarchy(null); return; }
     let active = true;
     setLoadingFamily(true);
     Promise.all([
       apiClient.get<Person[]>(`/Persons/family/${family.id}`),
-      apiClient.get<FamilyEvent[]>(`/FamilyEvents/timeline/${family.id}`, { params: { pageNumber: 1, pageSize: 300 } })
-    ]).then(([peopleResponse, eventsResponse]) => {
+      apiClient.get<FamilyEvent[]>(`/FamilyEvents/timeline/${family.id}`, { params: { pageNumber: 1, pageSize: 300 } }),
+      apiClient.get('/Relationships/family/' + family.id + '/hierarchy')
+    ]).then(([peopleResponse, eventsResponse, hierarchyResponse]) => {
       if (!active) return;
       setPeople(peopleResponse.data);
       setEvents(eventsResponse.data);
+      setRelationshipHierarchy(hierarchyResponse.data);
       setSelectedPerson(null);
       setResult('');
     }).catch(() => {
@@ -67,8 +70,9 @@ export default function AIFamilyAssistantPage() {
       placeOfBirth: person.placeOfBirth, placeOfDeath: person.placeOfDeath,
       biography: person.biography, occupation: person.occupation, education: person.education
     })),
-    events: events.map(event => ({ title: event.title, description: event.description, date: event.eventDate, type: event.eventType, location: event.locationName, person: event.personName }))
-  }), [family, people, events]);
+    events: events.map(event => ({ title: event.title, description: event.description, date: event.eventDate, type: event.eventType, location: event.locationName, person: event.personName })),
+    relationshipHierarchy
+  }), [family, people, events, relationshipHierarchy]);
 
   const runAssistant = async () => {
     if (!family) { setError(t('Select a family first.')); return; }
