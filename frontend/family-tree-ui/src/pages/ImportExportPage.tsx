@@ -42,6 +42,7 @@ export default function ImportExportPage() {
   const [backupFile, setBackupFile] = useState<File | null>(null);
   const [message, setMessage] = useState('');
   const [isBusy, setIsBusy] = useState(false);
+  const [gedcomValidation, setGedcomValidation] = useState<{ valid: boolean; people: number; relationships: number; marriages: number; errors: string[]; warnings: string[] } | null>(null);
 
   useEffect(() => {
     const loadFamilies = async () => {
@@ -81,6 +82,20 @@ export default function ImportExportPage() {
     }
   };
 
+  const validateGedcom = async () => {
+    if (!family || !file) { setMessage(t("Select a family and an import file.")); return; }
+    setIsBusy(true); setMessage(''); setGedcomValidation(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const response = await apiClient.post(`/ImportExport/family/${family.id}/import/gedcom/validate`, formData);
+      setGedcomValidation(response.data);
+      setMessage(response.data.valid ? t("GEDCOM validation passed. You can import this file.") : t("GEDCOM validation found errors. Fix them before importing."));
+    } catch (error: any) {
+      setMessage(t(normalizeImportError(error)));
+    } finally { setIsBusy(false); }
+  };
+
   const importFamily = async () => {
     if (!family || !file) {
       setMessage(t("Select a family and an import file."));
@@ -95,6 +110,7 @@ export default function ImportExportPage() {
       const response = await apiClient.post(`/ImportExport/family/${family.id}/import/${importFormat}`, formData);
       setMessage(`${t('Imported')} ${response.data.importedPeople} ${t('people and')} ${response.data.importedRelationships} ${t('relationships')}.`);
       setFile(null);
+      setGedcomValidation(null);
     } catch (error: any) {
       setMessage(t(normalizeImportError(error)));
     } finally {
@@ -191,9 +207,21 @@ export default function ImportExportPage() {
           </TextField>
           <Button component="label" variant="outlined" disabled={isBusy}>
             {file ? file.name : t('Choose import file')}
-            <input hidden type="file" accept={importFormat === 'gedcom' ? '.ged,.gedcom' : importFormat === 'excel' ? '.xlsx' : `.${importFormat}`} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+            <input hidden type="file" accept={importFormat === 'gedcom' ? '.ged,.gedcom' : importFormat === 'excel' ? '.xlsx' : `.${importFormat}`} onChange={(event) => { setFile(event.target.files?.[0] ?? null); setGedcomValidation(null); }} />
           </Button>
-          <Button variant="contained" color="success" onClick={() => void importFamily()} disabled={isBusy}>{t("Import file")}</Button>
+          {importFormat === 'gedcom' && (
+            <Button variant="outlined" onClick={() => void validateGedcom()} disabled={isBusy || !file || !family}>{t("Validate GEDCOM relationships")}</Button>
+          )}
+          {gedcomValidation && (
+            <Stack spacing={0.5}>
+              <Typography color={gedcomValidation.valid ? 'success.main' : 'error.main'}>
+                {gedcomValidation.people} people · {gedcomValidation.relationships} relationships · {gedcomValidation.marriages} marriages
+              </Typography>
+              {gedcomValidation.errors.map((item, index) => <Typography key={`error-${index}`} color="error" variant="body2">{item}</Typography>)}
+              {gedcomValidation.warnings.map((item, index) => <Typography key={`warning-${index}`} color="warning.main" variant="body2">{item}</Typography>)}
+            </Stack>
+          )}
+          <Button variant="contained" color="success" onClick={() => void importFamily()} disabled={isBusy || (importFormat === 'gedcom' && gedcomValidation?.valid === false)}>{t("Import file")}</Button>
         </Stack>
         {message && <Typography color={message.toLowerCase().includes('unable') ? 'error' : 'success'}>{message}</Typography>}
       </Stack>

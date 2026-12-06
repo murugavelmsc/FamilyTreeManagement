@@ -242,6 +242,29 @@ public class ImportExportController : ControllerBase
     [HttpGet("excel-template")]
     public IActionResult ExcelTemplate() => File(CreateExcelTemplate(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "family-tree-template.xlsx");
 
+    [HttpPost("family/{familyId:guid}/import/gedcom/validate")]
+    [RequestSizeLimit(25_000_000)]
+    public async Task<IActionResult> ValidateGedcomImport(Guid familyId, IFormFile file, CancellationToken cancellationToken)
+    {
+        if (!await _dbContext.Families.AnyAsync(item => item.Id == familyId, cancellationToken))
+            return NotFound("Family was not found.");
+        if (file == null || file.Length == 0 || file.Length > 25_000_000)
+            return BadRequest("A non-empty GEDCOM file up to 25 MB is required.");
+        using var reader = new StreamReader(file.OpenReadStream(), Encoding.UTF8, true);
+        var content = await reader.ReadToEndAsync(cancellationToken);
+        var model = ParseGedcom(content);
+        var validation = ValidateImportedModel(model);
+        return Ok(new
+        {
+            valid = validation.Errors.Count == 0,
+            people = model.People.Count,
+            relationships = model.Relationships.Count,
+            marriages = model.Marriages.Count,
+            errors = validation.Errors,
+            warnings = validation.Warnings
+        });
+    }
+
     [HttpPost("family/{familyId:guid}/import/{format}")]
     [RequestSizeLimit(25_000_000)]
     public async Task<IActionResult> Import(Guid familyId, string format, IFormFile file, CancellationToken cancellationToken)
@@ -268,6 +291,10 @@ public class ImportExportController : ControllerBase
 
         if (imported == null)
             return BadRequest("Supported import formats are JSON, CSV, and GEDCOM.");
+
+        var validation = ValidateImportedModel(imported);
+        if (validation.Errors.Count > 0)
+            return BadRequest(new { message = "The import contains invalid people or relationships.", errors = validation.Errors, warnings = validation.Warnings });
 
         await using var importTransaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
         var idMap = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
@@ -436,6 +463,92 @@ public class ImportExportController : ControllerBase
         }
         await transaction.CommitAsync(cancellationToken);
         return Ok(new { updatedFamily = familySheet != null, importedPeople, importedRelationships });
+    }
+
+    private static (List<string> Errors, List<string> Warnings) ValidateImportedModel(ExportModel model)
+    {
+        var errors = new List<string>();
+        var warnings = new List<string>();
+        if (model.People.Count == 0) errors.Add("No individual records were found.");
+        if (model.People.Count > 50_000) errors.Add("The import exceeds the 50,000-person limit.");
+
+        var duplicateIds = model.People.Where(person => !string.IsNullOrWhiteSpace(person.ExternalId))
+            .GroupBy(person => person.ExternalId, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1).Select(group => group.Key).ToList();
+        foreach (var id in duplicateIds) errors.Add($"Duplicate individual reference '{id}'.");
+        var personIds = model.People.Select(person => person.ExternalId)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var person in model.People)
+        {
+            if (string.IsNullOrWhiteSpace(person.ExternalId)) errors.Add("An individual is missing its GEDCOM identifier.");
+            if (string.IsNullOrWhiteSpace(person.FirstName) && string.IsNullOrWhiteSpace(person.LastName))
+                warnings.Add($"Individual '{person.ExternalId}' has no name.");
+            if (person.DateOfBirth.HasValue && person.DateOfDeath.HasValue && person.DateOfDeath < person.DateOfBirth)
+                errors.Add($"Individual '{person.ExternalId}' has a death date before the birth date.");
+        }
+
+        var duplicateRelationships = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var parentEdges = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var relationship in model.Relationships)
+        {
+            if (string.IsNullOrWhiteSpace(relationship.From) || string.IsNullOrWhiteSpace(relationship.To) ||
+                !personIds.Contains(relationship.From) || !personIds.Contains(relationship.To))
+            {
+                errors.Add($"Relationship '{relationship.From}' to '{relationship.To}' references an unknown individual.");
+                continue;
+            }
+            if (string.Equals(relationship.From, relationship.To, StringComparison.OrdinalIgnoreCase))
+            {
+                errors.Add($"Individual '{relationship.From}' cannot be related to themself.");
+                continue;
+            }
+            var key = $"{relationship.From}|{relationship.To}|{relationship.Type}";
+            if (!duplicateRelationships.Add(key)) warnings.Add($"Duplicate relationship '{key}' will be ignored.");
+            if (relationship.Type is RelationshipType.Child or RelationshipType.Son or RelationshipType.Daughter or
+                RelationshipType.BiologicalChild or RelationshipType.AdoptedChild or RelationshipType.StepChild or RelationshipType.FosterChild)
+            {
+                if (!parentEdges.TryGetValue(relationship.To, out var children))
+                    parentEdges[relationship.To] = children = new List<string>();
+                children.Add(relationship.From);
+            }
+        }
+
+        var spousePairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var marriage in model.Marriages)
+        {
+            if (!personIds.Contains(marriage.Person1Id) || !personIds.Contains(marriage.Person2Id))
+                errors.Add($"Marriage references an unknown individual ('{marriage.Person1Id}', '{marriage.Person2Id}').");
+            else if (string.Equals(marriage.Person1Id, marriage.Person2Id, StringComparison.OrdinalIgnoreCase))
+                errors.Add($"Individual '{marriage.Person1Id}' cannot be married to themself.");
+            else
+            {
+                var pair = string.Compare(marriage.Person1Id, marriage.Person2Id, StringComparison.OrdinalIgnoreCase) < 0
+                    ? $"{marriage.Person1Id}|{marriage.Person2Id}" : $"{marriage.Person2Id}|{marriage.Person1Id}";
+                if (!spousePairs.Add(pair)) warnings.Add($"Duplicate marriage '{pair}' will be consolidated.");
+            }
+        }
+
+        var inDegree = personIds.ToDictionary(id => id, _ => 0, StringComparer.OrdinalIgnoreCase);
+        foreach (var children in parentEdges.Values)
+            foreach (var child in children)
+                if (inDegree.ContainsKey(child)) inDegree[child]++;
+        var ready = new Queue<string>(inDegree.Where(item => item.Value == 0).Select(item => item.Key));
+        var visitedCount = 0;
+        while (ready.Count > 0)
+        {
+            var parent = ready.Dequeue();
+            visitedCount++;
+            if (!parentEdges.TryGetValue(parent, out var children)) continue;
+            foreach (var child in children)
+                if (inDegree.ContainsKey(child) && --inDegree[child] == 0) ready.Enqueue(child);
+        }
+        if (visitedCount != personIds.Count)
+            errors.Add("The parent-child relationships contain a cycle.");
+
+        if (model.Relationships.Count == 0 && model.Marriages.Count == 0)
+            warnings.Add("No family relationships were found; only individual records will be imported.");
+        return (errors.Distinct().ToList(), warnings.Distinct().ToList());
     }
 
     private async Task AddNormalizedRelationship(
@@ -616,41 +729,65 @@ public class ImportExportController : ControllerBase
 
     private static string ToGedcom(ExportModel model)
     {
-        var builder = new StringBuilder("0 HEAD\n1 SOUR FamilyTreeManagement\n1 CHAR UTF-8\n");
+        var builder = new StringBuilder("0 HEAD\n1 SOUR FamilyTreeManagement\n1 GEDC\n2 VERS 5.5.1\n2 FORM LINEAGE-LINKED\n1 CHAR UTF-8\n");
         foreach (var person in model.People)
         {
-            var id = person.ExternalId;
-            builder.AppendLine($"0 @{id}@ INDI");
-            builder.AppendLine($"1 NAME {person.FirstName} {person.MiddleName} /{person.LastName}/");
+            builder.AppendLine($"0 @{person.ExternalId}@ INDI");
+            var given = string.Join(' ', new[] { person.FirstName, person.MiddleName }.Where(value => !string.IsNullOrWhiteSpace(value)));
+            builder.AppendLine($"1 NAME {given} /{person.LastName}/");
             builder.AppendLine($"1 SEX {(person.Gender == Gender.Female ? "F" : person.Gender == Gender.Male ? "M" : "U")}");
-            if (person.DateOfBirth.HasValue) builder.AppendLine($"1 BIRT\n2 DATE {person.DateOfBirth:dd MMM yyyy}");
-            if (person.DateOfDeath.HasValue) builder.AppendLine($"1 DEAT\n2 DATE {person.DateOfDeath:dd MMM yyyy}");
+            if (person.DateOfBirth.HasValue) builder.AppendLine($"1 BIRT\n2 DATE {person.DateOfBirth.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)}");
+            if (person.DateOfDeath.HasValue) builder.AppendLine($"1 DEAT\n2 DATE {person.DateOfDeath.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)}");
         }
+
+        var personById = model.People.ToDictionary(person => person.ExternalId, StringComparer.OrdinalIgnoreCase);
+        var representedParents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var familyNumber = 0;
-        foreach (var marriage in model.Marriages)
+        void WriteFamily(string? firstId, string? secondId, ExportMarriage? marriage, IEnumerable<string> childIds)
         {
             familyNumber++;
             builder.AppendLine($"0 @F{familyNumber}@ FAM");
-            var firstPerson = model.People.FirstOrDefault(person => person.ExternalId == marriage.Person1Id);
-            var secondPerson = model.People.FirstOrDefault(person => person.ExternalId == marriage.Person2Id);
-            var husbandId = firstPerson?.Gender == Gender.Male ? marriage.Person1Id :
-                secondPerson?.Gender == Gender.Male ? marriage.Person2Id : marriage.Person1Id;
-            var wifeId = husbandId == marriage.Person1Id ? marriage.Person2Id : marriage.Person1Id;
-            builder.AppendLine($"1 HUSB @{husbandId}@");
-            builder.AppendLine($"1 WIFE @{wifeId}@");
-            if (marriage.Date.HasValue || !string.IsNullOrWhiteSpace(marriage.Place))
+            var first = firstId != null && personById.TryGetValue(firstId, out var firstPerson) ? firstPerson : null;
+            var second = secondId != null && personById.TryGetValue(secondId, out var secondPerson) ? secondPerson : null;
+            var husbandId = first?.Gender == Gender.Male ? firstId : second?.Gender == Gender.Male ? secondId :
+                first?.Gender == Gender.Female ? secondId : firstId;
+            var wifeId = first?.Gender == Gender.Female ? firstId : second?.Gender == Gender.Female ? secondId :
+                husbandId == firstId ? secondId : firstId;
+            if (!string.IsNullOrWhiteSpace(husbandId)) builder.AppendLine($"1 HUSB @{husbandId}@");
+            if (!string.IsNullOrWhiteSpace(wifeId) && wifeId != husbandId) builder.AppendLine($"1 WIFE @{wifeId}@");
+            if (marriage != null && (marriage.Date.HasValue || !string.IsNullOrWhiteSpace(marriage.Place)))
             {
                 builder.AppendLine("1 MARR");
-                if (marriage.Date.HasValue)
-                    builder.AppendLine($"2 DATE {marriage.Date:dd MMM yyyy}");
-                if (!string.IsNullOrWhiteSpace(marriage.Place))
-                    builder.AppendLine($"2 PLAC {marriage.Place}");
+                if (marriage.Date.HasValue) builder.AppendLine($"2 DATE {marriage.Date.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)}");
+                if (!string.IsNullOrWhiteSpace(marriage.Place)) builder.AppendLine($"2 PLAC {marriage.Place}");
             }
+            foreach (var childId in childIds.Distinct(StringComparer.OrdinalIgnoreCase))
+                if (personById.ContainsKey(childId)) builder.AppendLine($"1 CHIL @{childId}@");
+            if (!string.IsNullOrWhiteSpace(firstId)) representedParents.Add(firstId);
+            if (!string.IsNullOrWhiteSpace(secondId)) representedParents.Add(secondId);
+        }
 
-            foreach (var child in model.Relationships.Where(item =>
-                         (item.Type is RelationshipType.Child or RelationshipType.BiologicalChild or RelationshipType.AdoptedChild) &&
-                         (item.To == marriage.Person1Id || item.To == marriage.Person2Id)))
-                builder.AppendLine($"1 CHIL @{child.From}@");
+        IEnumerable<string> ChildrenOf(string? firstId, string? secondId) =>
+            model.Relationships.Where(link =>
+                (link.Type == RelationshipType.Parent && (link.From == firstId || link.From == secondId)) ||
+                ((link.Type is RelationshipType.Child or RelationshipType.Son or RelationshipType.Daughter or RelationshipType.BiologicalChild) &&
+                 (link.To == firstId || link.To == secondId)))
+                .Select(link => link.Type == RelationshipType.Parent ? link.To : link.From);
+
+        foreach (var marriage in model.Marriages)
+            WriteFamily(marriage.Person1Id, marriage.Person2Id, marriage,
+                ChildrenOf(marriage.Person1Id, marriage.Person2Id));
+
+        var parents = model.Relationships.Where(link => link.Type == RelationshipType.Parent)
+            .Select(link => link.From).Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var parentId in parents.Where(id => !representedParents.Contains(id)))
+        {
+            var parent = personById.GetValueOrDefault(parentId);
+            if (parent == null) continue;
+            var childIds = model.Relationships.Where(link => link.Type == RelationshipType.Parent && link.From == parentId)
+                .Select(link => link.To);
+            WriteFamily(parent.Gender == Gender.Female ? null : parentId,
+                parent.Gender == Gender.Female ? parentId : null, null, childIds);
         }
         builder.AppendLine("0 TRLR");
         return builder.ToString();
@@ -739,10 +876,16 @@ public class ImportExportController : ControllerBase
             if (current == null) continue;
             if (line.StartsWith("1 NAME ", StringComparison.Ordinal))
             {
-                var name = line[7..].Replace("/", " ").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                current.FirstName = name.ElementAtOrDefault(0) ?? "Imported";
-                current.LastName = name.Length > 1 ? name[^1] : "Person";
-                current.MiddleName = name.Length > 2 ? string.Join(' ', name.Skip(1).SkipLast(1)) : null;
+                var rawName = line[7..].Trim();
+                var surnameStart = rawName.IndexOf('/');
+                var surnameEnd = surnameStart >= 0 ? rawName.IndexOf('/', surnameStart + 1) : -1;
+                var givenNames = (surnameStart >= 0 ? rawName[..surnameStart] : rawName)
+                    .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                current.FirstName = givenNames.ElementAtOrDefault(0) ?? "Imported";
+                current.MiddleName = givenNames.Length > 1 ? string.Join(' ', givenNames.Skip(1)) : null;
+                current.LastName = surnameStart >= 0 && surnameEnd > surnameStart
+                    ? rawName[(surnameStart + 1)..surnameEnd].Trim()
+                    : givenNames.Length > 1 ? givenNames[^1] : "Person";
             }
             else if (line.StartsWith("1 SEX ", StringComparison.Ordinal))
                 current.Gender = line[6..].Trim().Equals("F", StringComparison.OrdinalIgnoreCase) ? Gender.Female :
@@ -790,7 +933,17 @@ public class ImportExportController : ControllerBase
     private static string ReadReference(string line) => line[8..].TrimEnd('@');
 
     private static DateTime? ParseDate(string? value) => DateTime.TryParse(value?.Trim('"'), CultureInfo.InvariantCulture, DateTimeStyles.None, out var result) ? result : null;
-    private static DateTime? ParseGedcomDate(string value) => DateTime.TryParseExact(value, new[] { "d MMM yyyy", "dd MMM yyyy" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out var result) ? result : null;
+    private static DateTime? ParseGedcomDate(string value)
+    {
+        var normalized = value.Trim().ToUpperInvariant();
+        foreach (var qualifier in new[] { "ABT ", "CAL ", "EST ", "BEF ", "AFT " })
+            if (normalized.StartsWith(qualifier, StringComparison.Ordinal)) normalized = normalized[qualifier.Length..].Trim();
+        if (DateTime.TryParseExact(normalized,
+                new[] { "d MMM yyyy", "dd MMM yyyy", "MMM yyyy", "yyyy" },
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var result))
+            return result;
+        return null;
+    }
 
     private sealed class ExportModel
     {
