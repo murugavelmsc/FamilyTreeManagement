@@ -95,6 +95,10 @@ public class AuditLogsController : ControllerBase
             .Where(item => item.FamilyId == familyId)
             .Select(item => item.Id)
             .ToListAsync(cancellationToken);
+        var contributionIds = await _dbContext.FamilyContributions.IgnoreQueryFilters().AsNoTracking()
+            .Where(item => item.FamilyId == familyId)
+            .Select(item => item.Id)
+            .ToListAsync(cancellationToken);
         var mediaIds = await _dbContext.Media.IgnoreQueryFilters().AsNoTracking()
             .Where(item => item.FamilyId == familyId)
             .Select(item => item.Id)
@@ -118,6 +122,7 @@ public class AuditLogsController : ControllerBase
 
         relatedEntityIds.UnionWith(marriageIds);
         relatedEntityIds.UnionWith(eventIds);
+        relatedEntityIds.UnionWith(contributionIds);
         relatedEntityIds.UnionWith(mediaIds);
         relatedEntityIds.UnionWith(locationIds);
         relatedEntityIds.UnionWith(documentIds);
