@@ -1,4 +1,4 @@
-import { Alert, Accordion, AccordionDetails, AccordionSummary, Autocomplete, Chip, Paper, Stack, Typography } from '@mui/material';
+import { Alert, Accordion, AccordionDetails, AccordionSummary, Autocomplete, Chip, Paper, Stack, TextField, Typography } from '@mui/material';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import { useEffect, useState } from 'react';
 import PageCard from '../components/PageCard';
@@ -50,7 +50,7 @@ export default function FamilyAuditHistoryPage() {
         <Typography color="text.secondary">{t('Review who changed family records and when. Detailed before-and-after values are visible only to family owners and admins.')}</Typography>
         <Autocomplete options={families} value={family} onChange={(_, value) => void load(value)}
           getOptionLabel={option => option.familyName} isOptionEqualToValue={(option, value) => option.id === value.id}
-          renderInput={params => <TextFieldShim {...params} label={t('Family')} />} />
+          renderInput={params => <TextField {...params} label={t('Family')} />} />
         {message && <Alert severity="error">{message}</Alert>}
         {family && entries.length === 0 && !message && <Alert severity="info">{t('No audit entries were found for this family.')}</Alert>}
         {entries.map(entry => <Paper key={entry.id} variant="outlined" sx={{ p: 1.5 }}>
@@ -78,8 +78,4 @@ export default function FamilyAuditHistoryPage() {
       </Stack>
     </PageCard>
   );
-}
-
-function TextFieldShim(props: any) {
-  return <input {...props} />;
 }
