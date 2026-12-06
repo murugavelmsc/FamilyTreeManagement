@@ -252,6 +252,7 @@ public class FamilyTreeDbContext : DbContext
             entity.Property(e => e.RowVersion).IsRowVersion();
             entity.Property(e => e.DocumentName).IsRequired().HasMaxLength(200);
             entity.Property(e => e.DocumentType).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.Category).IsRequired().HasMaxLength(100).HasDefaultValue("Other");
             entity.Property(e => e.FilePath).IsRequired();
             entity.Property(e => e.ContentType).HasMaxLength(100);
             entity.Property(e => e.Description).HasMaxLength(1000);
