@@ -112,6 +112,7 @@ frontend/family-tree-ui/        React application
 - [Detailed feature and API reference](docs/Family_Tree_Management_Documentation.md)
 - [API examples](docs/API-Samples.md)
 - [Production hardening](docs/Production-Hardening.md)
+- [AI assistant setup and privacy](docs/AI-Features.md)
 
 ## Configuration and security
 
