@@ -37,6 +37,7 @@ public class ImportExportController : ControllerBase
     [HttpGet("family/{familyId:guid}/backup")]
     public async Task<IActionResult> DownloadBackup(Guid familyId, CancellationToken cancellationToken)
     {
+        if (!await CanManageBackupAsync(familyId, cancellationToken)) return NotFound();
         var family = await _dbContext.Families.AsNoTracking()
             .FirstOrDefaultAsync(item => item.Id == familyId, cancellationToken);
         if (family == null) return NotFound("Family was not found.");
@@ -68,6 +69,7 @@ public class ImportExportController : ControllerBase
     [RequestSizeLimit(25_000_000)]
     public async Task<IActionResult> VerifyBackup(Guid familyId, IFormFile file, CancellationToken cancellationToken)
     {
+        if (!await CanManageBackupAsync(familyId, cancellationToken)) return NotFound();
         var result = await ReadAndVerifyBackup(file, familyId, cancellationToken);
         if (result.Error != null) return BadRequest(new { valid = false, error = result.Error });
         return Ok(new { valid = true, familyId, result.Manifest!.FamilyName, result.Manifest.CreatedAtUtc,
@@ -90,7 +92,17 @@ public class ImportExportController : ControllerBase
         await using var jsonStream = new MemoryStream(verified.Payload!);
         IFormFile jsonFile = new FormFile(jsonStream, 0, jsonStream.Length, "file", "family.json");
         var importResult = await Import(familyId, "json", jsonFile, cancellationToken);
+        if (importResult is not OkObjectResult)
+            return importResult;
         return Ok(new { restored = true, verification = "passed", import = (importResult as ObjectResult)?.Value });
+    }
+
+    private async Task<bool> CanManageBackupAsync(Guid familyId, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return false;
+        var access = await _familyAccessService.GetAccessLevelAsync(familyId, userId, cancellationToken);
+        return access is FamilyAccessLevel.FamilyOwner or FamilyAccessLevel.FamilyAdmin;
     }
 
     private static async Task WriteArchiveEntry(ZipArchive archive, string name, byte[] content, CancellationToken cancellationToken)
@@ -261,9 +273,53 @@ public class ImportExportController : ControllerBase
             marriage.MarriagePlace = sourceMarriage.Place;
         }
 
+        foreach (var sourceLocation in imported.Locations)
+        {
+            Guid? personId = null;
+            if (!string.IsNullOrWhiteSpace(sourceLocation.PersonId))
+            {
+                if (!idMap.TryGetValue(sourceLocation.PersonId, out var mappedPersonId))
+                    continue;
+                personId = mappedPersonId;
+            }
+            _dbContext.Locations.Add(new Location
+            {
+                Id = Guid.NewGuid(), FamilyId = familyId, PersonId = personId,
+                LocationName = sourceLocation.Name, Country = sourceLocation.Country, State = sourceLocation.State,
+                City = sourceLocation.City, Village = sourceLocation.Village,
+                Latitude = sourceLocation.Latitude, Longitude = sourceLocation.Longitude,
+                CreatedDate = DateTime.UtcNow
+            });
+        }
+
+        foreach (var sourceEvent in imported.Events)
+        {
+            Guid? personId = null;
+            if (!string.IsNullOrWhiteSpace(sourceEvent.PersonId))
+            {
+                if (!idMap.TryGetValue(sourceEvent.PersonId, out var mappedPersonId))
+                    continue;
+                personId = mappedPersonId;
+            }
+            _dbContext.FamilyEvents.Add(new FamilyEvent
+            {
+                Id = Guid.NewGuid(), FamilyId = familyId, PersonId = personId,
+                EventType = sourceEvent.Type, EventDate = sourceEvent.Date,
+                Title = sourceEvent.Title, Description = sourceEvent.Description,
+                CreatedDate = DateTime.UtcNow
+            });
+        }
+
         await _dbContext.SaveChangesAsync(cancellationToken);
         await importTransaction.CommitAsync(cancellationToken);
-        return Ok(new { importedPeople = imported.People.Count, importedRelationships = imported.Relationships.Count });
+        return Ok(new
+        {
+            importedPeople = imported.People.Count,
+            importedRelationships = imported.Relationships.Count,
+            importedMarriages = imported.Marriages.Count,
+            importedLocations = imported.Locations.Count,
+            importedEvents = imported.Events.Count
+        });
     }
 
     private async Task<IActionResult> ImportExcel(Guid familyId, IFormFile file, CancellationToken cancellationToken)
