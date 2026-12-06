@@ -320,6 +320,7 @@ recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("birthday-notifications", 
 // Hourly so each family's local date is reached in its own time zone; the unique occurrence key prevents repeats.
 recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("anniversary-notifications", jobs => jobs.SendAnniversaryNotifications(CancellationToken.None), Cron.Hourly);
 recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("rebuild-family-tree-cache", jobs => jobs.RebuildFamilyTreeCache(), Cron.Hourly);
+recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("scheduled-family-backups", jobs => jobs.CreateScheduledFamilyBackups(CancellationToken.None), Cron.Daily);
 recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("purge-expired-documents", jobs => jobs.PurgeExpiredDocuments(CancellationToken.None), Cron.Daily);
 recurringJobManager.AddOrUpdate<FamilyBackgroundJobs>("rebuild-person-search-index", jobs => jobs.RebuildSearchIndex(CancellationToken.None), Cron.Daily);
 
