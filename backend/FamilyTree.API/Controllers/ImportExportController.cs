@@ -304,7 +304,7 @@ public class ImportExportController : ControllerBase
             _dbContext.FamilyEvents.Add(new FamilyEvent
             {
                 Id = Guid.NewGuid(), FamilyId = familyId, PersonId = personId,
-                EventType = sourceEvent.Type, EventDate = sourceEvent.Date,
+                EventType = sourceEvent.Type, EventDate = sourceEvent.Date, Location = sourceEvent.Location,
                 Title = sourceEvent.Title, Description = sourceEvent.Description,
                 CreatedDate = DateTime.UtcNow
             });
@@ -481,7 +481,7 @@ public class ImportExportController : ControllerBase
             Relationships = relationships.Select(item => new ExportRelationship { From = item.PersonId.ToString(), To = item.RelatedPersonId.ToString(), Type = item.RelationshipType }).ToList(),
             Locations = locations.Select(item => new ExportLocation { PersonId = item.PersonId?.ToString(), Name = item.LocationName, Country = item.Country, State = item.State, City = item.City, Village = item.Village, Latitude = item.Latitude, Longitude = item.Longitude }).ToList(),
             Marriages = marriages.Select(item => new ExportMarriage { Person1Id = item.Person1Id.ToString(), Person2Id = item.Person2Id.ToString(), Date = item.MarriageDate, Place = item.MarriagePlace }).ToList(),
-            Events = events.Select(item => new ExportEvent { PersonId = item.PersonId?.ToString(), Type = item.EventType, Date = item.EventDate, Title = item.Title, Description = item.Description }).ToList()
+            Events = events.Select(item => new ExportEvent { PersonId = item.PersonId?.ToString(), Type = item.EventType, Date = item.EventDate, Title = item.Title, Location = item.Location, Description = item.Description }).ToList()
         };
     }
 
@@ -694,7 +694,7 @@ public class ImportExportController : ControllerBase
     private sealed class ExportRelationship { public string From { get; set; } = string.Empty; public string To { get; set; } = string.Empty; public RelationshipType Type { get; set; } }
     private sealed class ExportLocation { public string? PersonId { get; set; } public string Name { get; set; } = string.Empty; public string? Country { get; set; } public string? State { get; set; } public string? City { get; set; } public string? Village { get; set; } public double? Latitude { get; set; } public double? Longitude { get; set; } }
     private sealed class ExportMarriage { public string Person1Id { get; set; } = string.Empty; public string Person2Id { get; set; } = string.Empty; public DateTime? Date { get; set; } public string? Place { get; set; } }
-    private sealed class ExportEvent { public string? PersonId { get; set; } public EventType Type { get; set; } public DateTime Date { get; set; } public string Title { get; set; } = string.Empty; public string? Description { get; set; } }
+    private sealed class ExportEvent { public string? PersonId { get; set; } public EventType Type { get; set; } public DateTime Date { get; set; } public string Title { get; set; } = string.Empty; public string? Location { get; set; } public string? Description { get; set; } }
     private sealed class GedcomFamily
     {
         public string ExternalId { get; set; } = string.Empty;
