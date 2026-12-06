@@ -19,6 +19,7 @@ export default function AdministrationPage() {
   const [newRelationshipType, setNewRelationshipType] = useState('');
   const [message, setMessage] = useState('');
   const [compactMode, setCompactMode] = useState(localStorage.getItem('family-tree-compact') === 'true');
+  const [themePreference, setThemePreference] = useState(() => localStorage.getItem('family-tree-theme') || 'system');
 
   const load = async () => {
     try {
@@ -124,7 +125,17 @@ export default function AdministrationPage() {
               window.dispatchEvent(new Event('family-tree-settings-changed'));
             }} />
           </Stack>
-          <Typography variant="body2" color="text.secondary">{t("Settings are stored locally in this browser.")}</Typography>
+          <TextField select label={t("Appearance")} value={themePreference} onChange={(event) => {
+            const nextTheme = event.target.value;
+            setThemePreference(nextTheme);
+            localStorage.setItem('family-tree-theme', nextTheme);
+            window.dispatchEvent(new Event('family-tree-settings-changed'));
+          }} sx={{ maxWidth: 280 }}>
+            <MenuItem value="system">{t("System default")}</MenuItem>
+            <MenuItem value="light">{t("Light")}</MenuItem>
+            <MenuItem value="dark">{t("Dark")}</MenuItem>
+          </TextField>
+          <Typography variant="body2" color="text.secondary">{t("Theme and compact mode are saved in this browser and apply immediately.")}</Typography>
         </Stack>
       )}
     </PageCard>
