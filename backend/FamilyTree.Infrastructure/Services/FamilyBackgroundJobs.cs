@@ -90,7 +90,7 @@ public sealed class FamilyBackgroundJobs
                 UploadedBy = item.UploadedBy, UploadedDate = item.UploadedDate,
                 ArchivePath = $"attachments/media/{item.Id:N}/file",
                 ThumbnailArchivePath = item.ThumbnailPath == null ? null : $"attachments/media/{item.Id:N}/thumbnail",
-                ContentType = GetMediaContentType(item.FileName)
+                ContentType = GetMediaContentType(item.FileName, item.MediaType)
             }).ToList();
 
             var fileName = $"family-{family.Id:N}-{DateTime.UtcNow:yyyyMMdd}.zip";
@@ -191,6 +191,13 @@ public sealed class FamilyBackgroundJobs
                 var writtenPayload = payloadBuffer.ToArray();
                 if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(payload), SHA256.HashData(writtenPayload)))
                     throw new InvalidDataException($"Scheduled backup payload verification failed for family {family.Id}.");
+                var manifestEntry = archive.GetEntry("manifest.json")
+                    ?? throw new InvalidDataException("Scheduled backup is missing its manifest.");
+                await using var manifestStream = manifestEntry.Open();
+                using var manifestBuffer = new MemoryStream();
+                await manifestStream.CopyToAsync(manifestBuffer, cancellationToken);
+                if (!manifest.AsSpan().SequenceEqual(manifestBuffer.ToArray()))
+                    throw new InvalidDataException($"Scheduled backup manifest verification failed for family {family.Id}.");
                 foreach (var attachment in attachmentHashes)
                 {
                     var entry = archive.GetEntry(attachment.Path)
@@ -228,7 +235,7 @@ public sealed class FamilyBackgroundJobs
         return (Convert.ToHexString(hash.GetHashAndReset()), total);
     }
 
-    private static string GetMediaContentType(string fileName) => Path.GetExtension(fileName).ToLowerInvariant() switch
+    private static string GetMediaContentType(string fileName, MediaType mediaType) => mediaType is MediaType.ProfilePhoto or MediaType.FamilyPhoto or MediaType.WeddingPhoto or MediaType.ChildhoodPhoto ? "image/jpeg" : Path.GetExtension(fileName).ToLowerInvariant() switch
     {
         ".jpg" or ".jpeg" => "image/jpeg", ".png" => "image/png", ".gif" => "image/gif",
         ".webp" => "image/webp", ".mp4" => "video/mp4", ".webm" => "video/webm",
