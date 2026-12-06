@@ -1,6 +1,7 @@
 import {
   AccountTreeRounded,
   AdminPanelSettingsRounded,
+  AutoAwesomeRounded,
   CalendarMonthRounded,
   DescriptionRounded,
   Diversity3Rounded,
@@ -80,6 +81,7 @@ const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 const DocumentManagementPage = lazy(() => import('./pages/DocumentManagementPage'));
 const GenerationManagementPage = lazy(() => import('./pages/GenerationManagementPage'));
 const AdministrationPage = lazy(() => import('./pages/AdministrationPage'));
+const AIFamilyAssistantPage = lazy(() => import('./pages/AIFamilyAssistantPage'));
 
 const languageStorageKey = 'family-tree-language';
 const navigationWidth = 264;
@@ -119,6 +121,7 @@ const navigationSections: Array<{ label: string; items: NavigationItem[] }> = [
     label: 'TOOLS',
     items: [
       { label: 'Reports', path: '/reports', icon: <InsightsRounded /> },
+      { label: 'AI Family Assistant', path: '/ai-assistant', icon: <AutoAwesomeRounded /> },
       { label: 'Search', path: '/search', icon: <SearchRounded /> },
       { label: 'Family sharing', path: '/sharing', icon: <FolderSharedRounded /> },
       { label: 'Contribution approvals', path: '/contributions', icon: <TaskAltRounded /> },
@@ -343,6 +346,7 @@ export default function App() {
                 <Route path="/relationships" element={<RelationshipManagementPage />} />
                 <Route path="/tree" element={<FamilyTreePage />} />
                 <Route path="/reports" element={<ReportsPage />} />
+                <Route path="/ai-assistant" element={<AIFamilyAssistantPage />} />
                 <Route path="/marriages" element={<MarriageManagementPage />} />
                 <Route path="/timeline" element={<FamilyTimelinePage />} />
                 <Route path="/calendar" element={<FamilyCalendarPage />} />
