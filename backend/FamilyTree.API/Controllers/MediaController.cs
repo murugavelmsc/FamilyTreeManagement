@@ -68,6 +68,10 @@ public class MediaController : ControllerBase
         [FromForm] Guid? personId,
         [FromForm] FamilyTree.Domain.Enums.MediaType mediaType,
         [FromForm] string? description,
+        [FromForm] string? albumName,
+        [FromForm] DateTime? capturedDate,
+        [FromForm] string? locationName,
+        [FromForm] string? tags,
         IFormFile file,
         [FromServices] IBlobStorageService blobStorage,
         [FromServices] IFileScanner fileScanner,
@@ -154,6 +158,10 @@ public class MediaController : ControllerBase
             ThumbnailPath = thumbnailPath,
             FileSizeBytes = file.Length,
             Description = description,
+            AlbumName = albumName,
+            CapturedDate = capturedDate,
+            LocationName = locationName,
+            Tags = tags,
             UploadedBy = User.Identity?.Name
         }, cancellationToken);
 
