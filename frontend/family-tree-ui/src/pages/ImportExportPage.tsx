@@ -33,7 +33,7 @@ const normalizeImportError = (error: any): string => {
 };
 
 export default function ImportExportPage() {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const [families, setFamilies] = useState<FamilyOption[]>([]);
   const [family, setFamily] = useState<FamilyOption | null>(null);
   const [exportFormat, setExportFormat] = useState<TransferFormat>('gedcom');
