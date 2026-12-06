@@ -473,9 +473,6 @@ const translations: Record<LanguageCode, TranslationMap> = {
     "ManageFamilies": "குடும்பங்களை நிர்வகி",
     "ManageRoles": "பாத்திரங்களை நிர்வகி",
     "ViewReports": "அறிக்கைகளைக் காண்க",
-    "notification preferences": "அறிவிப்பு விருப்பத்தேர்வுகள்",
-  },
-
     "Open calendar": "காலண்டரைத் திற",
     "event": "நிகழ்வு",
     "events": "நிகழ்வுகள்",
@@ -495,6 +492,8 @@ const translations: Record<LanguageCode, TranslationMap> = {
     "Mobile No:": "கைபேசி எண்:",
     "Age:": "வயது:",
     "Current Location:": "தற்போதைய இருப்பிடம்:",
+    "notification preferences": "அறிவிப்பு விருப்பத்தேர்வுகள்",
+  },
   hi: {
     'Family Tree Management': 'पारिवारिक वंश-वृक्ष प्रबंधन',
     'Sign in': 'साइन इन',
