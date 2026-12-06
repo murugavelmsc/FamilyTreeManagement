@@ -11,6 +11,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ClosedXML.Excel;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Security.Claims;
+using FamilyTree.Application.Interfaces;
 
 namespace FamilyTree.API.Controllers;
 
@@ -22,10 +26,131 @@ namespace FamilyTree.API.Controllers;
 public class ImportExportController : ControllerBase
 {
     private readonly FamilyTreeDbContext _dbContext;
+    private readonly IFamilyAccessService _familyAccessService;
 
-    public ImportExportController(FamilyTreeDbContext dbContext)
+    public ImportExportController(FamilyTreeDbContext dbContext, IFamilyAccessService familyAccessService)
     {
         _dbContext = dbContext;
+        _familyAccessService = familyAccessService;
+    }
+
+    [HttpGet("family/{familyId:guid}/backup")]
+    public async Task<IActionResult> DownloadBackup(Guid familyId, CancellationToken cancellationToken)
+    {
+        var family = await _dbContext.Families.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == familyId, cancellationToken);
+        if (family == null) return NotFound("Family was not found.");
+
+        var payload = JsonSerializer.SerializeToUtf8Bytes(await BuildExportModel(familyId, cancellationToken),
+            new JsonSerializerOptions { WriteIndented = true });
+        var manifest = new BackupManifest
+        {
+            FamilyId = familyId,
+            FamilyName = family.FamilyName,
+            CreatedAtUtc = DateTime.UtcNow,
+            SchemaVersion = 1,
+            PayloadSha256 = Convert.ToHexString(SHA256.HashData(payload))
+        };
+        await using var output = new MemoryStream();
+        using (var archive = new ZipArchive(output, ZipArchiveMode.Create, true))
+        {
+            await WriteArchiveEntry(archive, "family.json", payload, cancellationToken);
+            await WriteArchiveEntry(archive, "manifest.json",
+                JsonSerializer.SerializeToUtf8Bytes(manifest, new JsonSerializerOptions { WriteIndented = true }),
+                cancellationToken);
+        }
+
+        return File(output.ToArray(), "application/zip",
+            $"family-backup-{familyId:N}-{DateTime.UtcNow:yyyyMMddHHmmss}.zip");
+    }
+
+    [HttpPost("family/{familyId:guid}/backup/verify")]
+    [RequestSizeLimit(25_000_000)]
+    public async Task<IActionResult> VerifyBackup(Guid familyId, IFormFile file, CancellationToken cancellationToken)
+    {
+        var result = await ReadAndVerifyBackup(file, familyId, cancellationToken);
+        if (result.Error != null) return BadRequest(new { valid = false, error = result.Error });
+        return Ok(new { valid = true, familyId, result.Manifest!.FamilyName, result.Manifest.CreatedAtUtc,
+            result.Manifest.SchemaVersion, sha256 = result.Manifest.PayloadSha256 });
+    }
+
+    [HttpPost("family/{familyId:guid}/backup/restore")]
+    [RequestSizeLimit(25_000_000)]
+    public async Task<IActionResult> RestoreBackup(Guid familyId, IFormFile file, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return Unauthorized();
+        var access = await _familyAccessService.GetAccessLevelAsync(familyId, userId, cancellationToken);
+        if (access is not (FamilyAccessLevel.FamilyOwner or FamilyAccessLevel.FamilyAdmin))
+            return NotFound();
+
+        var verified = await ReadAndVerifyBackup(file, familyId, cancellationToken);
+        if (verified.Error != null) return BadRequest(new { restored = false, error = verified.Error });
+
+        await using var jsonStream = new MemoryStream(verified.Payload!);
+        IFormFile jsonFile = new FormFile(jsonStream, 0, jsonStream.Length, "file", "family.json");
+        var importResult = await Import(familyId, "json", jsonFile, cancellationToken);
+        return Ok(new { restored = true, verification = "passed", import = (importResult as ObjectResult)?.Value });
+    }
+
+    private static async Task WriteArchiveEntry(ZipArchive archive, string name, byte[] content, CancellationToken cancellationToken)
+    {
+        var entry = archive.CreateEntry(name, CompressionLevel.Optimal);
+        await using var stream = entry.Open();
+        await stream.WriteAsync(content, cancellationToken);
+    }
+
+    private static async Task<(byte[]? Payload, BackupManifest? Manifest, string? Error)> ReadAndVerifyBackup(
+        IFormFile? file, Guid expectedFamilyId, CancellationToken cancellationToken)
+    {
+        if (file == null || file.Length == 0 || file.Length > 25_000_000)
+            return (null, null, "A non-empty backup archive up to 25 MB is required.");
+
+        try
+        {
+            await using var input = file.OpenReadStream();
+            using var archive = new ZipArchive(input, ZipArchiveMode.Read, false);
+            var payloadEntry = archive.GetEntry("family.json");
+            var manifestEntry = archive.GetEntry("manifest.json");
+            if (payloadEntry == null || manifestEntry == null ||
+                payloadEntry.Length > 100_000_000 || manifestEntry.Length > 64_000)
+                return (null, null, "The archive is missing required files or exceeds the allowed size.");
+
+            await using var payloadStream = payloadEntry.Open();
+            using var payloadBuffer = new MemoryStream();
+            await payloadStream.CopyToAsync(payloadBuffer, cancellationToken);
+            var payload = payloadBuffer.ToArray();
+
+            await using var manifestStream = manifestEntry.Open();
+            var manifest = await JsonSerializer.DeserializeAsync<BackupManifest>(manifestStream,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }, cancellationToken);
+            if (manifest == null || manifest.SchemaVersion != 1 || manifest.FamilyId != expectedFamilyId)
+                return (null, null, "The backup family or schema version does not match.");
+
+            var actualHash = Convert.ToHexString(SHA256.HashData(payload));
+            if (!CryptographicOperations.FixedTimeEquals(
+                    Convert.FromHexString(actualHash), Convert.FromHexString(manifest.PayloadSha256 ?? string.Empty)))
+                return (null, null, "Backup integrity verification failed. The payload checksum does not match.");
+
+            _ = JsonSerializer.Deserialize<ExportModel>(payload,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                ?? throw new InvalidDataException("Backup data is empty or invalid.");
+            return (payload, manifest, null);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or
+                                           JsonException or FormatException or ArgumentException)
+        {
+            return (null, null, "The uploaded file is not a valid family backup archive.");
+        }
+    }
+
+    private sealed class BackupManifest
+    {
+        public Guid FamilyId { get; set; }
+        public string FamilyName { get; set; } = string.Empty;
+        public DateTime CreatedAtUtc { get; set; }
+        public int SchemaVersion { get; set; }
+        public string PayloadSha256 { get; set; } = string.Empty;
     }
 
     [HttpGet("family/{familyId:guid}/export/{format}")]
