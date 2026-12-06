@@ -258,24 +258,6 @@ export default function RelationshipManagementPage() {
     return `${personData.firstName ?? ''} ${personData.lastName ?? ''}`.trim() || 'Unknown';
   };
 
-  const getRelationshipTypeLabel = (relationshipType: string | number | undefined, fallback = 'Relationship') => {
-    if (relationshipType === undefined || relationshipType === null || relationshipType === '') {
-      return fallback;
-    }
-
-    const normalized = typeof relationshipType === 'number'
-      ? relationshipType
-      : Number(relationshipType);
-
-    if (Number.isFinite(normalized) && normalized > 0) {
-      const match = relationshipTypeOptions.find((item) => item.relationshipTypeId === normalized);
-      return match?.name ?? fallback;
-    }
-
-    const text = String(relationshipType).trim();
-    return text || fallback;
-  };
-
   const findRelationshipPath = async () => {
     if (!person || !relatedPerson) {
       setMessage(t("Please select both person and related person before finding a relationship."));
