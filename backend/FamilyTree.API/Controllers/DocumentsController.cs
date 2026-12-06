@@ -34,6 +34,7 @@ public class DocumentsController : ControllerBase
             DocumentType = dto.DocumentType,
             FilePath = dto.FilePath,
             Description = dto.Description,
+            Category = dto.Category,
             AccessLevel = dto.AccessLevel
         });
 
