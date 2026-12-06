@@ -21,6 +21,7 @@ import {
   SettingsRounded,
   SpaceDashboardRounded,
   TimelineRounded,
+  TaskAltRounded,
 } from '@mui/icons-material';
 import {
   AppBar,
@@ -69,6 +70,7 @@ const LocationManagementPage = lazy(() => import('./pages/LocationManagementPage
 const FamilyMapPage = lazy(() => import('./pages/FamilyMapPage'));
 const GlobalSearchPage = lazy(() => import('./pages/GlobalSearchPage'));
 const FamilySharingPage = lazy(() => import('./pages/FamilySharingPage'));
+const FamilyContributionsPage = lazy(() => import('./pages/FamilyContributionsPage'));
 const ImportExportPage = lazy(() => import('./pages/ImportExportPage'));
 const FamilyCalendarPage = lazy(() => import('./pages/FamilyCalendarPage'));
 const FamilyEventManagementPage = lazy(() => import('./pages/FamilyEventManagementPage'));
@@ -117,6 +119,7 @@ const navigationSections: Array<{ label: string; items: NavigationItem[] }> = [
       { label: 'Reports', path: '/reports', icon: <InsightsRounded /> },
       { label: 'Search', path: '/search', icon: <SearchRounded /> },
       { label: 'Family sharing', path: '/sharing', icon: <FolderSharedRounded /> },
+      { label: 'Contribution approvals', path: '/contributions', icon: <TaskAltRounded /> },
       { label: 'Import & export', path: '/import-export', icon: <ImportExportRounded /> },
       { label: 'Notifications', path: '/notifications', icon: <NotificationsRounded /> },
       { label: 'Account settings', path: '/account', icon: <SettingsRounded /> },
@@ -346,6 +349,7 @@ export default function App() {
                 <Route path="/family-map" element={<FamilyMapPage />} />
                 <Route path="/search" element={<GlobalSearchPage />} />
                 <Route path="/sharing" element={<FamilySharingPage />} />
+                <Route path="/contributions" element={<FamilyContributionsPage />} />
                 <Route path="/import-export" element={<ImportExportPage />} />
                 <Route path="/notifications" element={<NotificationsPage />} />
                 <Route path="/documents" element={<DocumentManagementPage />} />
