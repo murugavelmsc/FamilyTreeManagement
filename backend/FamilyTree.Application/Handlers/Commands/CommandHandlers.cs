@@ -1109,6 +1109,7 @@ public class CreateDocumentCommandHandler : IRequestHandler<CreateDocumentComman
             DocumentType = request.DocumentType,
             FilePath = request.FilePath,
             Description = request.Description,
+            Category = request.Category,
             AccessLevel = request.AccessLevel,
             DocumentGroupId = Guid.NewGuid(),
             VersionNumber = 1,
