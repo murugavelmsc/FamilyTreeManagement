@@ -3,6 +3,7 @@ using FamilyTree.API.Services;
 using FamilyTree.Application.Commands;
 using FamilyTree.Application.DTOs;
 using FamilyTree.Application.Queries;
+using FamilyTree.Application.Rules;
 using FamilyTree.Domain.Entities;
 using FamilyTree.Infrastructure.Data;
 using MediatR;
@@ -185,6 +186,42 @@ public class RelationshipsController : ControllerBase
         var query = new GetRelationshipsForPersonQuery { PersonId = personId };
         var result = await _mediator.Send(query);
         return Ok(result);
+    }
+
+    [HttpGet("between/{personId:guid}/{relatedPersonId:guid}")]
+    public async Task<IActionResult> FindRelationship(Guid personId, Guid relatedPersonId)
+    {
+        var source = await _dbContext.Persons.AsNoTracking()
+            .FirstOrDefaultAsync(person => person.Id == personId);
+        var target = await _dbContext.Persons.AsNoTracking()
+            .FirstOrDefaultAsync(person => person.Id == relatedPersonId);
+
+        if (source == null || target == null || source.FamilyId != target.FamilyId)
+            return NotFound(new { message = "Both people must belong to the same accessible family." });
+
+        var familyPeople = await _dbContext.Persons.AsNoTracking()
+            .Where(person => person.FamilyId == source.FamilyId)
+            .ToListAsync();
+
+        var familyPersonIds = familyPeople.Select(person => person.Id).ToList();
+        var relationships = await _dbContext.Relationships.AsNoTracking()
+            .Where(relationship =>
+                familyPersonIds.Contains(relationship.PersonId) &&
+                familyPersonIds.Contains(relationship.RelatedPersonId) &&
+                (relationship.Category == FamilyTree.Domain.Enums.RelationshipCategory.ParentChild ||
+                 relationship.Category == FamilyTree.Domain.Enums.RelationshipCategory.Sibling) &&
+                (!relationship.EndDate.HasValue || relationship.EndDate > DateTime.UtcNow))
+            .ToListAsync();
+
+        var marriages = await _dbContext.Marriages.AsNoTracking()
+            .Where(marriage =>
+                marriage.FamilyId == source.FamilyId &&
+                familyPersonIds.Contains(marriage.Person1Id) &&
+                familyPersonIds.Contains(marriage.Person2Id) &&
+                (!marriage.EndDate.HasValue || marriage.EndDate > DateTime.UtcNow))
+            .ToListAsync();
+
+        return Ok(RelationshipPathFinder.Find(personId, relatedPersonId, familyPeople, relationships, marriages));
     }
 
     [HttpPut("{id}")]
