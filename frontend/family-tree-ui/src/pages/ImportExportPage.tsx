@@ -72,7 +72,7 @@ export default function ImportExportPage() {
       link.download = filename;
       link.click();
       URL.revokeObjectURL(url);
-      setMessage(t('Export downloaded', { format: exportFormat.toUpperCase() }));
+      setMessage(`${exportFormat.toUpperCase()} ${t('export downloaded')}`);
     } catch {
       setMessage(t("Unable to export this family. Please verify your permissions."));
     } finally {
@@ -92,7 +92,7 @@ export default function ImportExportPage() {
       const formData = new FormData();
       formData.append('file', file);
       const response = await apiClient.post(`/ImportExport/family/${family.id}/import/${importFormat}`, formData);
-      setMessage(t('Import completed', { people: response.data.importedPeople, relationships: response.data.importedRelationships }));
+      setMessage(`${t('Imported')} ${response.data.importedPeople} ${t('people and')} ${response.data.importedRelationships} ${t('relationships')}.`);
       setFile(null);
     } catch (error: any) {
       setMessage(t(normalizeImportError(error)));
