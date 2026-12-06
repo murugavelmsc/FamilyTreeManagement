@@ -148,6 +148,7 @@ export default function App() {
   }, [language]);
 
   useEffect(() => {
+    apiClient.defaults.headers.common['X-User-Language'] = language;
     document.documentElement.lang = language === 'ta' ? 'ta-IN' : language === 'hi' ? 'hi-IN' : 'en';
     document.documentElement.dir = 'ltr';
   }, [language]);

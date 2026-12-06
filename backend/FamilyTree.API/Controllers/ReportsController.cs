@@ -38,6 +38,14 @@ public sealed class ReportsController : ControllerBase
         var access = await _familyAccess.GetAccessLevelAsync(familyId, userId, cancellationToken);
         if (!access.HasValue) return NotFound();
 
+        var preferredLanguage = await _dbContext.Users.AsNoTracking()
+            .Where(user => user.Id == userId)
+            .Select(user => user.PreferredLanguage)
+            .FirstOrDefaultAsync(cancellationToken);
+        var language = preferredLanguage is "ta" or "hi" ? preferredLanguage : "en";
+        var locale = language == "ta" ? "ta-IN" : language == "hi" ? "hi-IN" : "en-GB";
+        var labels = ReportLabelSet.For(language);
+
         var family = await _dbContext.Families.AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == familyId, cancellationToken);
         if (family == null) return NotFound();
@@ -71,13 +79,13 @@ public sealed class ReportsController : ControllerBase
                 page.Header().Column(header =>
                 {
                     header.Item().Text(family.FamilyName).FontSize(22).Bold();
-                    header.Item().Text("Family tree report").FontSize(12).FontColor(Colors.Grey.Darken1);
-                    header.Item().Text($"Generated {DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC").FontSize(8);
+                    header.Item().Text(labels.ReportTitle).FontSize(12).FontColor(Colors.Grey.Darken1);
+                    header.Item().Text($"{labels.Generated} {DateTime.UtcNow.ToString("g", System.Globalization.CultureInfo.GetCultureInfo(locale))} UTC").FontSize(8);
                 });
                 page.Content().PaddingVertical(16).Column(column =>
                 {
                     column.Spacing(8);
-                    column.Item().Text($"Members included: {visiblePeople.Count}").Bold();
+                    column.Item().Text($"{labels.MembersIncluded}: {visiblePeople.Count}").Bold();
                     foreach (var person in visiblePeople)
                     {
                         var name = string.Join(" ", new[] { person.FirstName, person.MiddleName, person.LastName }
@@ -95,7 +103,7 @@ public sealed class ReportsController : ControllerBase
                 });
                 page.Footer().AlignCenter().Text(text =>
                 {
-                    text.Span("Page ");
+                    text.Span($"{labels.Page} ");
                     text.CurrentPageNumber();
                 });
             });
@@ -103,6 +111,16 @@ public sealed class ReportsController : ControllerBase
 
         var safeName = string.Concat(family.FamilyName.Where(char.IsLetterOrDigit)).ToLowerInvariant();
         return File(bytes, "application/pdf", $"{(string.IsNullOrEmpty(safeName) ? "family" : safeName)}-report.pdf");
+    }
+
+    private sealed record ReportLabelSet(string ReportTitle, string Generated, string MembersIncluded, string DatesHidden, string Unknown, string Living, string Page)
+    {
+        public static ReportLabelSet For(string language) => language switch
+        {
+            "ta" => new("குடும்ப மர அறிக்கை", "உருவாக்கப்பட்டது", "சேர்க்கப்பட்ட உறுப்பினர்கள்", "தேதிகள் மறைக்கப்பட்டுள்ளன", "தெரியவில்லை", "உயிருடன்", "பக்கம்"),
+            "hi" => new("पारिवारिक वंश-वृक्ष रिपोर्ट", "बनाया गया", "शामिल सदस्य", "तिथियाँ छिपाई गई हैं", "अज्ञात", "जीवित", "पृष्ठ"),
+            _ => new("Family tree report", "Generated", "Members included", "Dates hidden", "Unknown", "Living", "Page")
+        };
     }
 
     private static bool CanSee(PersonVisibility visibility, FamilyAccessLevel access) =>

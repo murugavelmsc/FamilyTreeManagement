@@ -26,6 +26,12 @@ const importFormats = [
   , { value: 'excel', label: 'Excel workbook (.xlsx)' }
 ];
 
+const normalizeImportError = (error: any): string => {
+  const raw = error?.response?.data?.message ?? error?.response?.data;
+  const known = typeof raw === 'string' ? raw : '';
+  return known || 'Unable to import this file.';
+};
+
 export default function ImportExportPage() {
   const { t } = useLanguage();
   const [families, setFamilies] = useState<FamilyOption[]>([]);
@@ -66,7 +72,7 @@ export default function ImportExportPage() {
       link.download = filename;
       link.click();
       URL.revokeObjectURL(url);
-      setMessage(`${exportFormat.toUpperCase()} export downloaded.`);
+      setMessage(`${exportFormat.toUpperCase()} ${t('export downloaded')}`);
     } catch {
       setMessage(t("Unable to export this family. Please verify your permissions."));
     } finally {
@@ -86,10 +92,10 @@ export default function ImportExportPage() {
       const formData = new FormData();
       formData.append('file', file);
       const response = await apiClient.post(`/ImportExport/family/${family.id}/import/${importFormat}`, formData);
-      setMessage(`Imported ${response.data.importedPeople} people and ${response.data.importedRelationships} relationships.`);
+      setMessage(`${t('Imported')} ${response.data.importedPeople} ${t('people and')} ${response.data.importedRelationships} ${t('relationships')}.`);
       setFile(null);
     } catch (error: any) {
-      setMessage(error?.response?.data?.message ?? error?.response?.data ?? 'Unable to import this file.');
+      setMessage(t(normalizeImportError(error)));
     } finally {
       setIsBusy(false);
     }
@@ -113,7 +119,7 @@ export default function ImportExportPage() {
     <PageCard title={t("Import / Export")}>
       <Stack spacing={3}>
         <Typography color="text.secondary">
-          Move a family tree between genealogy systems with GEDCOM, or use CSV and JSON for data exchange.
+          {t('Move a family tree between genealogy systems with GEDCOM, or use CSV and JSON for data exchange.')}
         </Typography>
         <Autocomplete
           options={families}
@@ -126,7 +132,7 @@ export default function ImportExportPage() {
         <Stack spacing={1}>
           <Typography variant="h6">{t("Export family tree")}</Typography>
           <TextField select label={t("Format")} value={exportFormat} onChange={(event) => setExportFormat(event.target.value as TransferFormat)} fullWidth>
-            {exportFormats.map((format) => <MenuItem key={format.value} value={format.value}>{format.label}</MenuItem>)}
+            {exportFormats.map((format) => <MenuItem key={format.value} value={format.value}>{t(format.label)}</MenuItem>)}
           </TextField>
           <Button variant="contained" onClick={() => void exportFamily()} disabled={isBusy}>{t("Download export")}</Button>
         </Stack>
@@ -137,12 +143,12 @@ export default function ImportExportPage() {
             {importFormats.map((format) => <MenuItem key={format.value} value={format.value}>{format.label}</MenuItem>)}
           </TextField>
           <Button component="label" variant="outlined" disabled={isBusy}>
-            {file ? file.name : 'Choose import file'}
+            {file ? file.name : t('Choose import file')}
             <input hidden type="file" accept={importFormat === 'gedcom' ? '.ged,.gedcom' : importFormat === 'excel' ? '.xlsx' : `.${importFormat}`} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
           </Button>
           <Button variant="contained" color="success" onClick={() => void importFamily()} disabled={isBusy}>{t("Import file")}</Button>
         </Stack>
-        {message && <Typography color={message.startsWith('Unable') ? 'error' : 'success'}>{message}</Typography>}
+        {message && <Typography color={message.toLowerCase().includes('unable') ? 'error' : 'success'}>{message}</Typography>}
       </Stack>
     </PageCard>
   );
