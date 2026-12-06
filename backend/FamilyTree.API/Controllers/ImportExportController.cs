@@ -93,6 +93,7 @@ public class ImportExportController : ControllerBase
 
     [HttpPost("family/{familyId:guid}/backup/verify")]
     [RequestSizeLimit(1_000_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 1_000_000_000)]
     public async Task<IActionResult> VerifyBackup(Guid familyId, IFormFile file, CancellationToken cancellationToken)
     {
         if (!await CanManageBackupAsync(familyId, cancellationToken)) return NotFound();
@@ -104,6 +105,7 @@ public class ImportExportController : ControllerBase
 
     [HttpPost("family/{familyId:guid}/backup/restore")]
     [RequestSizeLimit(1_000_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 1_000_000_000)]
     public async Task<IActionResult> RestoreBackup(Guid familyId, IFormFile file, CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
@@ -146,8 +148,8 @@ public class ImportExportController : ControllerBase
     private static async Task<(byte[]? Payload, BackupManifest? Manifest, string? Error)> ReadAndVerifyBackup(
         IFormFile? file, Guid expectedFamilyId, CancellationToken cancellationToken)
     {
-        if (file == null || file.Length == 0 || file.Length > 25_000_000)
-            return (null, null, "A non-empty backup archive up to 25 MB is required.");
+        if (file == null || file.Length == 0 || file.Length > 1_000_000_000)
+            return (null, null, "A non-empty backup archive up to 1 GB is required.");
 
         try
         {
