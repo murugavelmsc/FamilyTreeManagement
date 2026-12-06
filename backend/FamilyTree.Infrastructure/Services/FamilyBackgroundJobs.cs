@@ -91,7 +91,7 @@ public sealed class FamilyBackgroundJobs
                 Events = events.Select(item => new
                 {
                     PersonId = item.PersonId?.ToString(), Type = item.EventType, Date = item.EventDate,
-                    item.Title, item.Description
+                    item.Title, item.Location, item.Description
                 })
             }, new JsonSerializerOptions { WriteIndented = true });
 
