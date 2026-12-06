@@ -64,6 +64,7 @@ public class ImportExportController : ControllerBase
                     await using var thumbnail = await _blobStorage.DownloadAsync(media.ThumbnailPath, cancellationToken)
                         ?? throw new InvalidDataException($"Media thumbnail {media.Id} is missing; backup was not completed.");
                     media.ThumbnailSha256 = await WriteArchiveEntry(archive, media.ThumbnailArchivePath, thumbnail, cancellationToken);
+                    media.ThumbnailFileSizeBytes = archive.GetEntry(media.ThumbnailArchivePath)!.Length;
                 }
             }
             var payload = JsonSerializer.SerializeToUtf8Bytes(model, new JsonSerializerOptions { WriteIndented = true });
@@ -175,7 +176,7 @@ public class ImportExportController : ControllerBase
                 foreach (var attachment in GetAttachmentEntries(model))
                 {
                     var entry = archive.GetEntry(attachment.Path);
-                    if (entry == null || entry.Length != attachment.Length || entry.Length > 250_000_000)
+                    if (entry == null || (attachment.Length.HasValue && entry.Length != attachment.Length.Value) || entry.Length > 250_000_000)
                         return (null, null, $"Backup attachment '{attachment.Path}' is missing or exceeds the allowed size.");
                     expandedBytes += entry.Length;
                     if (expandedBytes > 900_000_000)
@@ -551,7 +552,7 @@ public class ImportExportController : ControllerBase
             if (!string.IsNullOrWhiteSpace(item.PersonId) && Guid.TryParse(item.PersonId, out var oldPersonId) && idMap.TryGetValue(oldPersonId.ToString(), out var mappedPersonId)) personId = mappedPersonId;
             var entry = archive.GetEntry(item.ArchivePath) ?? throw new InvalidDataException("A verified media attachment is missing.");
             await using var source = entry.Open();
-            var path = await _blobStorage.UploadAsync(source, Path.GetFileName(item.FileName), item.ContentType ?? "application/octet-stream", cancellationToken);
+            var path = await _blobStorage.UploadAsync(source, Path.GetFileName(item.FileName), item.ContentType ?? GetMediaContentType(item.FileName), cancellationToken);
             string? thumbnailPath = null;
             if (!string.IsNullOrWhiteSpace(item.ThumbnailArchivePath))
             {
@@ -566,12 +567,14 @@ public class ImportExportController : ControllerBase
         return new { restoredDocuments, restoredMedia };
     }
 
-    private static List<(string Path, string Sha256, long Length)> GetAttachmentEntries(ExportModel model)
+    private static string GetMediaContentType(string fileName) => Path.GetExtension(fileName).ToLowerInvariant() switch { ".jpg" or ".jpeg" => "image/jpeg", ".png" => "image/png", ".gif" => "image/gif", ".webp" => "image/webp", ".mp4" => "video/mp4", ".webm" => "video/webm", ".mp3" => "audio/mpeg", ".wav" => "audio/wav", ".pdf" => "application/pdf", _ => "application/octet-stream" };
+
+    private static List<(string Path, string Sha256, long? Length)> GetAttachmentEntries(ExportModel model)
     {
         var entries = new List<(string Path, string Sha256, long Length)>();
         entries.AddRange(model.Documents.Select(item => (item.ArchivePath, item.Sha256, item.FileSizeBytes)));
         entries.AddRange(model.Media.Select(item => (item.ArchivePath, item.Sha256, item.FileSizeBytes)));
-        entries.AddRange(model.Media.Where(item => item.ThumbnailArchivePath != null).Select(item => (item.ThumbnailArchivePath!, item.ThumbnailSha256, item.ThumbnailFileSizeBytes)));
+        entries.AddRange(model.Media.Where(item => item.ThumbnailArchivePath != null).Select(item => (item.ThumbnailArchivePath!, item.ThumbnailSha256, (long?)item.ThumbnailFileSizeBytes)));
         return entries;
     }
 
@@ -798,15 +801,14 @@ public class ImportExportController : ControllerBase
         public long FileSizeBytes { get; set; } public string? Description { get; set; }
         public Guid DocumentGroupId { get; set; } public int VersionNumber { get; set; } public bool IsCurrent { get; set; }
         public DocumentAccessLevel AccessLevel { get; set; } public DateTime UploadedDate { get; set; }
-        public string FilePath { get; set; } = string.Empty; public string ArchivePath { get; set; } = string.Empty;
+        public string ArchivePath { get; set; } = string.Empty;
         public string Sha256 { get; set; } = string.Empty;
     }
 
     private sealed class BackupMedia
     {
         public Guid Id { get; set; } public string? PersonId { get; set; } public string FileName { get; set; } = string.Empty;
-        public MediaType MediaType { get; set; } public string FilePath { get; set; } = string.Empty;
-        public string? ThumbnailPath { get; set; } public long FileSizeBytes { get; set; }
+        public MediaType MediaType { get; set; } public long FileSizeBytes { get; set; }
         public string? Description { get; set; } public string? AlbumName { get; set; }
         public DateTime? CapturedDate { get; set; } public string? LocationName { get; set; }
         public string? Tags { get; set; } public string? UploadedBy { get; set; } public DateTime UploadedDate { get; set; }
