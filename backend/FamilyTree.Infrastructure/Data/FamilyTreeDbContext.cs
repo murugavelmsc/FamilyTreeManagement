@@ -506,6 +506,7 @@ public class FamilyTreeDbContext : DbContext
         {
             entity.ToTable("FamilyContributions");
             entity.HasKey(item => item.Id);
+            entity.Property(item => item.RowVersion).IsRowVersion();
             entity.Property(item => item.ProposalType).IsRequired().HasMaxLength(50);
             entity.Property(item => item.ProposedData).IsRequired();
             entity.Property(item => item.Status).HasConversion<int>();
