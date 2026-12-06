@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace FamilyTree.Infrastructure.Services;
 
@@ -32,6 +35,107 @@ public sealed class FamilyBackgroundJobs
         _timeProvider = timeProvider ?? TimeProvider.System;
         _configuration = configuration;
         _serviceProvider = serviceProvider;
+    }
+
+
+    public async Task CreateScheduledFamilyBackups(CancellationToken cancellationToken = default)
+    {
+        var backupDirectory = _configuration?["FamilyBackups:Directory"];
+        if (string.IsNullOrWhiteSpace(backupDirectory))
+        {
+            _logger.LogWarning("Scheduled family backups are disabled because FamilyBackups:Directory is not configured.");
+            return;
+        }
+
+        var directory = Path.GetFullPath(backupDirectory);
+        Directory.CreateDirectory(directory);
+        var families = await _dbContext.Families.AsNoTracking().ToListAsync(cancellationToken);
+        foreach (var family in families)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var people = await _dbContext.Persons.AsNoTracking()
+                .Where(person => person.FamilyId == family.Id).ToListAsync(cancellationToken);
+            var personIds = people.Select(person => person.Id).ToHashSet();
+            var relationships = await _dbContext.Relationships.AsNoTracking()
+                .Where(item => personIds.Contains(item.PersonId) && personIds.Contains(item.RelatedPersonId))
+                .ToListAsync(cancellationToken);
+            var locations = await _dbContext.Locations.AsNoTracking()
+                .Where(item => item.PersonId.HasValue && personIds.Contains(item.PersonId.Value))
+                .ToListAsync(cancellationToken);
+            var marriages = await _dbContext.Marriages.AsNoTracking()
+                .Where(item => item.FamilyId == family.Id).ToListAsync(cancellationToken);
+            var events = await _dbContext.FamilyEvents.AsNoTracking()
+                .Where(item => item.FamilyId == family.Id).ToListAsync(cancellationToken);
+
+            var payload = JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                People = people.Select(person => new
+                {
+                    ExternalId = person.Id.ToString(), person.FirstName, person.MiddleName, person.LastName,
+                    person.Gender, person.DateOfBirth, person.DateOfDeath
+                }),
+                Relationships = relationships.Select(item => new
+                {
+                    From = item.PersonId.ToString(), To = item.RelatedPersonId.ToString(), item.RelationshipType
+                }),
+                Locations = locations.Select(item => new
+                {
+                    PersonId = item.PersonId.ToString(), Name = item.LocationName, item.Country, item.State,
+                    item.City, item.Village, item.Latitude, item.Longitude
+                }),
+                Marriages = marriages.Select(item => new
+                {
+                    Person1Id = item.Person1Id.ToString(), Person2Id = item.Person2Id.ToString(),
+                    Date = item.MarriageDate, Place = item.MarriagePlace
+                }),
+                Events = events.Select(item => new
+                {
+                    PersonId = item.PersonId?.ToString(), Type = item.EventType, Date = item.EventDate,
+                    item.Title, item.Description
+                })
+            }, new JsonSerializerOptions { WriteIndented = true });
+
+            var checksum = Convert.ToHexString(SHA256.HashData(payload));
+            var manifest = JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                FamilyId = family.Id, FamilyName = family.FamilyName, CreatedAtUtc = DateTime.UtcNow,
+                SchemaVersion = 1, PayloadSha256 = checksum
+            }, new JsonSerializerOptions { WriteIndented = true });
+
+            var fileName = $"family-{family.Id:N}-{DateTime.UtcNow:yyyyMMdd}.zip";
+            var finalPath = Path.Combine(directory, fileName);
+            var temporaryPath = finalPath + ".tmp";
+            await using (var output = new FileStream(temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                using var archive = new ZipArchive(output, ZipArchiveMode.Create, true);
+                var dataEntry = archive.CreateEntry("family.json", CompressionLevel.Optimal);
+                await using (var stream = dataEntry.Open()) await stream.WriteAsync(payload, cancellationToken);
+                var manifestEntry = archive.CreateEntry("manifest.json", CompressionLevel.Optimal);
+                await using (var stream = manifestEntry.Open()) await stream.WriteAsync(manifest, cancellationToken);
+            }
+
+            var writtenPayload = await ReadBackupPayloadForVerification(temporaryPath, cancellationToken);
+            if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(payload), SHA256.HashData(writtenPayload)))
+            {
+                File.Delete(temporaryPath);
+                throw new InvalidDataException($"Scheduled backup verification failed for family {family.Id}.");
+            }
+            File.Move(temporaryPath, finalPath, true);
+            _logger.LogInformation("Created and verified scheduled family backup for {FamilyId} at {BackupPath}.",
+                family.Id, finalPath);
+        }
+    }
+
+    private static async Task<byte[]> ReadBackupPayloadForVerification(string path, CancellationToken cancellationToken)
+    {
+        await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var archive = new ZipArchive(input, ZipArchiveMode.Read);
+        var entry = archive.GetEntry("family.json")
+            ?? throw new InvalidDataException("Scheduled backup is missing its data payload.");
+        await using var stream = entry.Open();
+        using var output = new MemoryStream();
+        await stream.CopyToAsync(output, cancellationToken);
+        return output.ToArray();
     }
 
     public async Task PurgeExpiredDocuments(CancellationToken cancellationToken = default)
