@@ -39,6 +39,7 @@ export default function ImportExportPage() {
   const [exportFormat, setExportFormat] = useState<TransferFormat>('gedcom');
   const [importFormat, setImportFormat] = useState('gedcom');
   const [file, setFile] = useState<File | null>(null);
+  const [backupFile, setBackupFile] = useState<File | null>(null);
   const [message, setMessage] = useState('');
   const [isBusy, setIsBusy] = useState(false);
 
@@ -101,6 +102,39 @@ export default function ImportExportPage() {
     }
   };
 
+  const downloadBackup = async () => {
+    if (!family) { setMessage(t("Select a family before exporting.")); return; }
+    setIsBusy(true); setMessage('');
+    try {
+      const response = await apiClient.get(`/ImportExport/family/${family.id}/backup`, { responseType: 'blob' });
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `family-backup-${family.id}.zip`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setMessage(t('Verified family archive downloaded.'));
+    } catch {
+      setMessage(t('Unable to download the family backup. Family administrator access is required.'));
+    } finally { setIsBusy(false); }
+  };
+
+  const submitBackup = async (restore: boolean) => {
+    if (!family || !backupFile) { setMessage(t('Choose a family and backup archive first.')); return; }
+    setIsBusy(true); setMessage('');
+    try {
+      const formData = new FormData();
+      formData.append('file', backupFile);
+      const action = restore ? 'restore' : 'verify';
+      const response = await apiClient.post(`/ImportExport/family/${family.id}/backup/${action}`, formData);
+      setMessage(restore
+        ? t('Backup verified and family data restored.')
+        : t('Backup verification passed. The archive is intact.'));
+    } catch (error: any) {
+      setMessage(normalizeImportError(error) || t('Backup verification or restore failed.'));
+    } finally { setIsBusy(false); }
+  };
+
   const downloadExcelTemplate = async () => {
     try {
       const response = await apiClient.get('/ImportExport/excel-template', { responseType: 'blob' });
@@ -135,6 +169,19 @@ export default function ImportExportPage() {
             {exportFormats.map((format) => <MenuItem key={format.value} value={format.value}>{t(format.label)}</MenuItem>)}
           </TextField>
           <Button variant="contained" onClick={() => void exportFamily()} disabled={isBusy}>{t("Download export")}</Button>
+        </Stack>
+        <Stack spacing={1}>
+          <Typography variant="h6">{t("Family backup and recovery")}</Typography>
+          <Typography color="text.secondary">{t("Download a family archive with an integrity manifest, verify an existing archive, or restore its family records. Restore adds the archived records to the selected family.")}</Typography>
+          <Button variant="contained" onClick={() => void downloadBackup()} disabled={isBusy || !family}>{t("Download family backup")}</Button>
+          <Button component="label" variant="outlined" disabled={isBusy}>
+            {backupFile ? backupFile.name : t("Choose backup archive")}
+            <input hidden type="file" accept=".zip,application/zip" onChange={(event) => setBackupFile(event.target.files?.[0] ?? null)} />
+          </Button>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+            <Button variant="outlined" onClick={() => void submitBackup(false)} disabled={isBusy || !backupFile || !family}>{t("Verify backup")}</Button>
+            <Button variant="contained" color="warning" onClick={() => void submitBackup(true)} disabled={isBusy || !backupFile || !family}>{t("Restore family data")}</Button>
+          </Stack>
         </Stack>
         <Stack spacing={1}>
           <Typography variant="h6">{t("Import into family tree")}</Typography>
