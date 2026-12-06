@@ -179,7 +179,12 @@ public sealed class FamilyBackgroundJobs
             await using (var input = new FileStream(temporaryPath, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var archive = new ZipArchive(input, ZipArchiveMode.Read))
             {
-                var writtenPayload = await ReadBackupPayloadForVerification(temporaryPath, cancellationToken);
+                var payloadEntry = archive.GetEntry("family.json")
+                    ?? throw new InvalidDataException("Scheduled backup is missing its data payload.");
+                await using var payloadStream = payloadEntry.Open();
+                using var payloadBuffer = new MemoryStream();
+                await payloadStream.CopyToAsync(payloadBuffer, cancellationToken);
+                var writtenPayload = payloadBuffer.ToArray();
                 if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(payload), SHA256.HashData(writtenPayload)))
                     throw new InvalidDataException($"Scheduled backup payload verification failed for family {family.Id}.");
                 foreach (var attachment in attachmentHashes)
