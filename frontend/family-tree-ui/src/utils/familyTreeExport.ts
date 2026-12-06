@@ -48,7 +48,7 @@ export function buildFamilyTreeSvg(nodes: Node[], edges: Edge[], title: string):
   const height = Math.max(260, maxY - minY + padding * 2 + headerHeight);
   const offsetX = padding - minX;
   const offsetY = padding + headerHeight - minY;
-  const byId = new Map(exportNodes.map((node) => [node.id, node]));
+  const byId = new Map<string, ExportNode>(exportNodes.map((node) => [node.id, node] as const));
 
   const edgeMarkup = edges.map((edge) => {
     const source = byId.get(edge.source);
@@ -120,7 +120,7 @@ export function downloadFamilyTreeSvg(svg: string, title: string) {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function printFamilyTreePdf(svg: string, title: string) {
