@@ -76,7 +76,7 @@ public sealed class FamilyBackgroundJobs
                 }),
                 Relationships = relationships.Select(item => new
                 {
-                    From = item.PersonId.ToString(), To = item.RelatedPersonId.ToString(), item.RelationshipType
+                    From = item.PersonId.ToString(), To = item.RelatedPersonId.ToString(), Type = item.RelationshipType
                 }),
                 Locations = locations.Select(item => new
                 {
