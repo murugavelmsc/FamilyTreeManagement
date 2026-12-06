@@ -132,7 +132,7 @@ export function printFamilyTreePdf(svg: string, title: string) {
   const escapedTitle = escapeXml(title);
   printWindow.document.open();
   printWindow.document.write(`<!doctype html>
-<html><head><meta charset="utf-8"><title>${escapedTitle}</title>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapedTitle}</title>
 <style>
   @page { size: landscape; margin: 12mm; }
   * { box-sizing: border-box; }
@@ -140,6 +140,7 @@ export function printFamilyTreePdf(svg: string, title: string) {
   body { font-family: Arial, sans-serif; }
   svg { display: block; width: 100%; height: auto; max-height: 95vh; object-fit: contain; }
   @media screen { body { padding: 20px; } }
+  @media print { svg { width: 100%; max-height: none; page-break-inside: avoid; } }
 </style></head><body>${svg}
 <script>window.addEventListener('load', function () { window.setTimeout(function () { window.print(); }, 250); });</script>
 </body></html>`);
