@@ -53,19 +53,24 @@ public class ImportExportController : ControllerBase
             {
                 await using var source = await _blobStorage.DownloadAsync(document.FilePath, cancellationToken)
                     ?? throw new InvalidDataException($"Document blob {document.Id} is missing; backup was not completed.");
-                document.Sha256 = await WriteArchiveEntry(archive, document.ArchivePath, source, cancellationToken);
+                var documentArchive = await WriteArchiveEntry(archive, document.ArchivePath, source, cancellationToken);
+                document.Sha256 = documentArchive.Sha256;
+                document.ArchiveFileSizeBytes = documentArchive.Length;
             }
             foreach (var media in model.Media)
             {
                 await using var source = await _blobStorage.DownloadAsync(media.FilePath, cancellationToken)
                     ?? throw new InvalidDataException($"Media blob {media.Id} is missing; backup was not completed.");
-                media.Sha256 = await WriteArchiveEntry(archive, media.ArchivePath, source, cancellationToken);
+                var mediaArchive = await WriteArchiveEntry(archive, media.ArchivePath, source, cancellationToken);
+                media.Sha256 = mediaArchive.Sha256;
+                media.ArchiveFileSizeBytes = mediaArchive.Length;
                 if (!string.IsNullOrWhiteSpace(media.ThumbnailPath) && !string.IsNullOrWhiteSpace(media.ThumbnailArchivePath))
                 {
                     await using var thumbnail = await _blobStorage.DownloadAsync(media.ThumbnailPath, cancellationToken)
                         ?? throw new InvalidDataException($"Media thumbnail {media.Id} is missing; backup was not completed.");
-                    media.ThumbnailSha256 = await WriteArchiveEntry(archive, media.ThumbnailArchivePath, thumbnail, cancellationToken);
-                    media.ThumbnailFileSizeBytes = archive.GetEntry(media.ThumbnailArchivePath)!.Length;
+                    var thumbnailArchive = await WriteArchiveEntry(archive, media.ThumbnailArchivePath, thumbnail, cancellationToken);
+                    media.ThumbnailSha256 = thumbnailArchive.Sha256;
+                    media.ThumbnailFileSizeBytes = thumbnailArchive.Length;
                 }
             }
             if (archive.Entries.Where(entry => entry.FullName.StartsWith("attachments/", StringComparison.Ordinal)).Sum(entry => entry.Length) > 900_000_000)
@@ -575,13 +580,13 @@ public class ImportExportController : ControllerBase
     private static List<(string Path, string Sha256, long? Length)> GetAttachmentEntries(ExportModel model)
     {
         var entries = new List<(string Path, string Sha256, long? Length)>();
-        entries.AddRange(model.Documents.Select(item => (item.ArchivePath, item.Sha256, (long?)item.FileSizeBytes)));
-        entries.AddRange(model.Media.Select(item => (item.ArchivePath, item.Sha256, (long?)item.FileSizeBytes)));
+        entries.AddRange(model.Documents.Select(item => (item.ArchivePath, item.Sha256, (long?)item.ArchiveFileSizeBytes)));
+        entries.AddRange(model.Media.Select(item => (item.ArchivePath, item.Sha256, (long?)item.ArchiveFileSizeBytes)));
         entries.AddRange(model.Media.Where(item => item.ThumbnailArchivePath != null).Select(item => (item.ThumbnailArchivePath!, item.ThumbnailSha256, (long?)item.ThumbnailFileSizeBytes)));
         return entries;
     }
 
-    private static async Task<string> WriteArchiveEntry(ZipArchive archive, string name, Stream source, CancellationToken cancellationToken)
+    private static async Task<(string Sha256, long Length)> WriteArchiveEntry(ZipArchive archive, string name, Stream source, CancellationToken cancellationToken)
     {
         var entry = archive.CreateEntry(name, CompressionLevel.Optimal);
         await using var target = entry.Open();
@@ -596,7 +601,7 @@ public class ImportExportController : ControllerBase
             hash.AppendData(buffer, 0, read);
             await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
         }
-        return Convert.ToHexString(hash.GetHashAndReset());
+        return (Convert.ToHexString(hash.GetHashAndReset()), total);
     }
 
     private static string ToCsv(ExportModel model)
@@ -807,6 +812,7 @@ public class ImportExportController : ControllerBase
         [JsonIgnore] public string FilePath { get; set; } = string.Empty;
         public string ArchivePath { get; set; } = string.Empty;
         public string Sha256 { get; set; } = string.Empty;
+        public long ArchiveFileSizeBytes { get; set; }
     }
 
     private sealed class BackupMedia
@@ -819,6 +825,7 @@ public class ImportExportController : ControllerBase
         public string? Tags { get; set; } public string? UploadedBy { get; set; } public DateTime UploadedDate { get; set; }
         public string ArchivePath { get; set; } = string.Empty; public string? ThumbnailArchivePath { get; set; }
         public string Sha256 { get; set; } = string.Empty; public string ThumbnailSha256 { get; set; } = string.Empty;
+        public long ArchiveFileSizeBytes { get; set; }
         public long ThumbnailFileSizeBytes { get; set; }
         public string? ContentType { get; set; }
     }
