@@ -390,7 +390,8 @@ export const buildGraph = (
   relationships: TreeRelationship[],
   rootPersonId?: string,
   view: TreeView = 'full',
-  options: { compactLabels: boolean; onToggleBranch?: (personId: string) => void; orientation?: 'horizontal' | 'vertical' } = { compactLabels: true }
+  options: { compactLabels: boolean; onToggleBranch?: (personId: string) => void; orientation?: 'horizontal' | 'vertical' } = { compactLabels: true },
+  t: (phrase: string) => string = (phrase) => phrase
 ) => {
   const people = new Map<string, TreeNode>();
   const hierarchyEdges: Edge[] = [];
@@ -1040,7 +1041,7 @@ export default function FamilyTreePage() {
     [treeData, generationDepth, collapseSiblings, showOnlyDirectRelations, selectedPerson?.id, view, expandedBranchIds]
   );
   const graph = useMemo(
-    () => buildGraph(visibleTree, treeRelationships, selectedPerson?.id, view, { compactLabels, onToggleBranch: toggleBranch, orientation: displayMode === 'wide' ? 'vertical' : 'horizontal' }),
+    () => buildGraph(visibleTree, treeRelationships, selectedPerson?.id, view, { compactLabels, onToggleBranch: toggleBranch, orientation: displayMode === 'wide' ? 'vertical' : 'horizontal' }, t),
     [visibleTree, treeRelationships, selectedPerson?.id, view, compactLabels, displayMode]
   );
 
