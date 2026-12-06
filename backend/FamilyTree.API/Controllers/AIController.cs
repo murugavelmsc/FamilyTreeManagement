@@ -47,7 +47,7 @@ public sealed class AIController : ControllerBase
             return BadRequest(new { message = "A family must be selected." });
         if (!SupportedTasks.Contains(request.Task))
             return BadRequest(new { message = "The requested AI task is not supported." });
-        if (request.Prompt.Length > 4000 || (request.SourceText?.Length ?? 0) > 8000)
+        if ((request.Prompt?.Length ?? 0) > 4000 || (request.SourceText?.Length ?? 0) > 8000)
             return BadRequest(new { message = "The prompt or source text is too long." });
 
         var apiKey = _configuration["AI:ApiKey"];
@@ -85,7 +85,7 @@ public sealed class AIController : ControllerBase
         var endpoint = _configuration["AI:Endpoint"] ?? "https://api.openai.com/v1/chat/completions";
         var model = _configuration["AI:Model"] ?? "gpt-4o-mini";
         if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var endpointUri) ||
-            (endpointUri.Scheme != Uri.UriSchemeHttps && !HttpContext.Request.IsHttps && !HttpContext.Request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)))
+            (endpointUri.Scheme != Uri.UriSchemeHttps && !endpointUri.IsLoopback))
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "The AI provider endpoint is not configured securely." });
 
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUri);
