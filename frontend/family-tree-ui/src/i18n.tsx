@@ -524,6 +524,11 @@ const translations: Record<LanguageCode, TranslationMap> = {
     'Death Certificate': 'இறப்புச் சான்றிதழ்',
     'Medical Record': 'மருத்துவப் பதிவு',
     'Property Record': 'சொத்துப் பதிவு',
+    'Export SVG': 'SVG ஆக ஏற்றுமதி செய்',
+    'Print / Save PDF': 'அச்சிடு / PDF ஆகச் சேமி',
+    'SVG downloaded.': 'SVG பதிவிறக்கப்பட்டது.',
+    'Print dialog opened. Choose Save as PDF.': 'அச்சு சாளரம் திறக்கப்பட்டது. PDF ஆகச் சேமிக்கத் தேர்ந்தெடுக்கவும்.',
+    'Unable to export family tree.': 'குடும்ப மரத்தை ஏற்றுமதி செய்ய முடியவில்லை.',
   },
   hi: {
     'Family Tree Management': 'पारिवारिक वंश-वृक्ष प्रबंधन',
@@ -1044,6 +1049,11 @@ const translations: Record<LanguageCode, TranslationMap> = {
     'Death Certificate': 'मृत्यु प्रमाणपत्र',
     'Medical Record': 'चिकित्सा अभिलेख',
     'Property Record': 'संपत्ति अभिलेख',
+    'Export SVG': 'SVG निर्यात करें',
+    'Print / Save PDF': 'प्रिंट / PDF के रूप में सहेजें',
+    'SVG downloaded.': 'SVG डाउनलोड हो गया।',
+    'Print dialog opened. Choose Save as PDF.': 'प्रिंट विंडो खुल गई। PDF के रूप में सहेजें चुनें।',
+    'Unable to export family tree.': 'पारिवारिक वंश-वृक्ष निर्यात नहीं हो सका।'
   }
 };
 
