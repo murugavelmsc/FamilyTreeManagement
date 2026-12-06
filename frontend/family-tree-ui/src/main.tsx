@@ -11,7 +11,7 @@ import './styles.css';
 
 function ThemedApplication() {
   const prefersDark = useMediaQuery('(prefers-color-scheme: dark)');
-  const [preference, setPreference] = useState(() => {
+  const [preference, setPreference] = useState<'light' | 'dark' | 'system'>(() => {
     const saved = localStorage.getItem('family-tree-theme');
     return saved === 'light' || saved === 'dark' ? saved : 'system';
   });
@@ -27,7 +27,7 @@ function ThemedApplication() {
       window.removeEventListener('storage', syncTheme);
     };
   }, []);
-  const mode = preference === 'system' ? (prefersDark ? 'dark' : 'light') : preference;
+  const mode: 'light' | 'dark' = preference === 'system' ? (prefersDark ? 'dark' : 'light') : preference;
   const theme = useMemo(() => createAppTheme(mode), [mode]);
   useEffect(() => { document.documentElement.dataset.theme = mode; }, [mode]);
   return <ThemeProvider theme={theme}><CssBaseline /><BrowserRouter><App /></BrowserRouter></ThemeProvider>;
