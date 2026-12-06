@@ -84,14 +84,14 @@ export default function AdministrationPage() {
                 <Typography>{user.firstName} {user.lastName}</Typography>
                 <Typography variant="body2" color="text.secondary">{user.email}</Typography>
                 <Stack direction="row" spacing={0.5} flexWrap="wrap" sx={{ mt: 1 }}>
-                  {user.roles.map((role) => <Chip key={role} size="small" label={role} onDelete={() => {
+                  {user.roles.map((role) => <Chip key={role} size="small" label={t(role)} onDelete={() => {
                     const roleData = roles.find((item) => item.name === role);
                     if (roleData) void removeRole(user.id, roleData.id);
                   }} />)}
                 </Stack>
               </Box>
               <TextField select size="small" label={t("Assign role")} value="" sx={{ minWidth: 180 }} onChange={(event) => void addRole(user.id, event.target.value)}>
-                {roles.map((role) => <MenuItem key={role.id} value={role.id}>{role.name}</MenuItem>)}
+                {roles.map((role) => <MenuItem key={role.id} value={role.id}>{t(role.name)}</MenuItem>)}
               </TextField>
               <Stack direction="row" alignItems="center" spacing={1}>
                 <Typography variant="body2">{t("Active")}</Typography>
@@ -102,18 +102,18 @@ export default function AdministrationPage() {
         </Stack>
       )}
 
-      {tab === 1 && <Stack spacing={1}>{roles.map((role) => <Chip key={role.id} label={`${role.name}${role.description ? ` - ${role.description}` : ''}`} sx={{ justifyContent: 'flex-start', p: 1.5 }} />)}</Stack>}
-      {tab === 2 && <Stack direction="row" spacing={1} flexWrap="wrap">{permissions.map((permission) => <Chip key={permission} label={permission} sx={{ m: 0.5 }} />)}</Stack>}
+      {tab === 1 && <Stack spacing={1}>{roles.map((role) => <Chip key={role.id} label={`${t(role.name)}${role.description ? ` - ${t(role.description)}` : ''}`} sx={{ justifyContent: 'flex-start', p: 1.5 }} />)}</Stack>}
+      {tab === 2 && <Stack direction="row" spacing={1} flexWrap="wrap">{permissions.map((permission) => <Chip key={permission} label={t(permission)} sx={{ m: 0.5 }} />)}</Stack>}
       {tab === 3 && (
         <Stack spacing={2}>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
             <TextField label={t("Relationship type")} value={newRelationshipType} onChange={(event) => setNewRelationshipType(event.target.value)} fullWidth />
             <Button variant="contained" onClick={() => void createRelationshipType()}>{t("Add")}</Button>
           </Stack>
-          {relationshipTypes.map((type) => <Chip key={type.relationshipTypeId} label={`${type.name}${type.isDirectional ? ' (directional)' : ''}`} sx={{ mr: 1, mb: 1 }} />)}
+          {relationshipTypes.map((type) => <Chip key={type.relationshipTypeId} label={`${t(type.name)}${type.isDirectional ? ` (${t('directional')})` : ''}`} sx={{ mr: 1, mb: 1 }} />)}
         </Stack>
       )}
-      {tab === 4 && <Stack direction="row" spacing={1} flexWrap="wrap">{eventTypes.map((type) => <Chip key={type.id} label={type.name} sx={{ m: 0.5 }} />)}</Stack>}
+      {tab === 4 && <Stack direction="row" spacing={1} flexWrap="wrap">{eventTypes.map((type) => <Chip key={type.id} label={t(type.name)} sx={{ m: 0.5 }} />)}</Stack>}
       {tab === 5 && (
         <Stack spacing={2}>
           <Stack direction="row" alignItems="center" spacing={2}>
