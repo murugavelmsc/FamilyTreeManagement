@@ -265,6 +265,31 @@ namespace FamilyTree.Infrastructure.Data.Migrations
                     b.ToTable("Documents", (string)null);
                 });
 
+            modelBuilder.Entity("FamilyTree.Domain.Entities.FamilyContribution", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                    b.Property<string>("CreatedBy").HasColumnType("nvarchar(max)");
+                    b.Property<DateTime>("CreatedDate").HasColumnType("datetime2");
+                    b.Property<DateTime?>("UpdatedDate").HasColumnType("datetime2");
+                    b.Property<string>("ModifiedBy").HasColumnType("nvarchar(max)");
+                    b.Property<bool>("IsDeleted").ValueGeneratedOnAdd().HasColumnType("bit").HasDefaultValue(false);
+                    b.Property<Guid?>("DeletionBatchId").HasColumnType("uniqueidentifier");
+                    b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                    b.Property<Guid>("FamilyId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("SubmittedByUserId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("ProposalType").IsRequired().HasMaxLength(50).HasColumnType("nvarchar(50)");
+                    b.Property<string>("ProposedData").IsRequired().HasColumnType("nvarchar(max)");
+                    b.Property<int>("Status").HasColumnType("int");
+                    b.Property<DateTime>("SubmittedAt").HasColumnType("datetime2");
+                    b.Property<Guid?>("ReviewedByUserId").HasColumnType("uniqueidentifier");
+                    b.Property<DateTime?>("ReviewedAt").HasColumnType("datetime2");
+                    b.Property<string>("ReviewNote").HasMaxLength(1000).HasColumnType("nvarchar(1000)");
+                    b.HasKey("Id");
+                    b.HasIndex("SubmittedByUserId");
+                    b.HasIndex("FamilyId", "Status", "SubmittedAt");
+                    b.ToTable("FamilyContributions", (string)null);
+                });
+
             modelBuilder.Entity("FamilyTree.Domain.Entities.Family", b =>
                 {
                     b.Property<Guid>("Id")
