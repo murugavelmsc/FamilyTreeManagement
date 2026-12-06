@@ -537,7 +537,7 @@ public class ImportExportController : ControllerBase
             Marriages = marriages.Select(item => new ExportMarriage { Person1Id = item.Person1Id.ToString(), Person2Id = item.Person2Id.ToString(), Date = item.MarriageDate, Place = item.MarriagePlace }).ToList(),
             Events = events.Select(item => new ExportEvent { PersonId = item.PersonId?.ToString(), Type = item.EventType, Date = item.EventDate, Title = item.Title, Location = item.Location, Description = item.Description }).ToList(),
             Documents = documents.Select(item => new BackupDocument { Id = item.Id, PersonId = item.PersonId.ToString(), DocumentName = item.DocumentName, DocumentType = item.DocumentType, Category = item.Category, ContentType = item.ContentType, FileSizeBytes = item.FileSizeBytes, Description = item.Description, DocumentGroupId = item.DocumentGroupId, VersionNumber = item.VersionNumber, IsCurrent = item.IsCurrent, AccessLevel = item.AccessLevel, UploadedDate = item.UploadedDate, FilePath = item.FilePath, ArchivePath = $"attachments/documents/{item.Id:N}/file" }).ToList(),
-            Media = media.Select(item => new BackupMedia { Id = item.Id, PersonId = item.PersonId?.ToString(), FileName = item.FileName, MediaType = item.MediaType, FilePath = item.FilePath, ThumbnailPath = item.ThumbnailPath, FileSizeBytes = item.FileSizeBytes, Description = item.Description, AlbumName = item.AlbumName, CapturedDate = item.CapturedDate, LocationName = item.LocationName, Tags = item.Tags, UploadedBy = item.UploadedBy, UploadedDate = item.UploadedDate, ContentType = GetMediaContentType(item.FileName), ArchivePath = $"attachments/media/{item.Id:N}/file", ThumbnailArchivePath = item.ThumbnailPath == null ? null : $"attachments/media/{item.Id:N}/thumbnail" }).ToList()
+            Media = media.Select(item => new BackupMedia { Id = item.Id, PersonId = item.PersonId?.ToString(), FileName = item.FileName, MediaType = item.MediaType, FilePath = item.FilePath, ThumbnailPath = item.ThumbnailPath, FileSizeBytes = item.FileSizeBytes, Description = item.Description, AlbumName = item.AlbumName, CapturedDate = item.CapturedDate, LocationName = item.LocationName, Tags = item.Tags, UploadedBy = item.UploadedBy, UploadedDate = item.UploadedDate, ContentType = GetMediaContentType(item.FileName, item.MediaType), ArchivePath = $"attachments/media/{item.Id:N}/file", ThumbnailArchivePath = item.ThumbnailPath == null ? null : $"attachments/media/{item.Id:N}/thumbnail" }).ToList()
         };
     }
 
@@ -560,7 +560,7 @@ public class ImportExportController : ControllerBase
             if (!string.IsNullOrWhiteSpace(item.PersonId) && Guid.TryParse(item.PersonId, out var oldPersonId) && idMap.TryGetValue(oldPersonId.ToString(), out var mappedPersonId)) personId = mappedPersonId;
             var entry = archive.GetEntry(item.ArchivePath) ?? throw new InvalidDataException("A verified media attachment is missing.");
             await using var source = entry.Open();
-            var path = await _blobStorage.UploadAsync(source, Path.GetFileName(item.FileName), item.ContentType ?? GetMediaContentType(item.FileName), cancellationToken);
+            var path = await _blobStorage.UploadAsync(source, Path.GetFileName(item.FileName), item.ContentType ?? GetMediaContentType(item.FileName, item.MediaType), cancellationToken);
             string? thumbnailPath = null;
             if (!string.IsNullOrWhiteSpace(item.ThumbnailArchivePath))
             {
@@ -575,7 +575,7 @@ public class ImportExportController : ControllerBase
         return new { restoredDocuments, restoredMedia };
     }
 
-    private static string GetMediaContentType(string fileName) => Path.GetExtension(fileName).ToLowerInvariant() switch { ".jpg" or ".jpeg" => "image/jpeg", ".png" => "image/png", ".gif" => "image/gif", ".webp" => "image/webp", ".mp4" => "video/mp4", ".webm" => "video/webm", ".mp3" => "audio/mpeg", ".wav" => "audio/wav", ".pdf" => "application/pdf", _ => "application/octet-stream" };
+    private static string GetMediaContentType(string fileName, MediaType mediaType) => mediaType is MediaType.ProfilePhoto or MediaType.FamilyPhoto or MediaType.WeddingPhoto or MediaType.ChildhoodPhoto ? "image/jpeg" : Path.GetExtension(fileName).ToLowerInvariant() switch { ".jpg" or ".jpeg" => "image/jpeg", ".png" => "image/png", ".gif" => "image/gif", ".webp" => "image/webp", ".mp4" => "video/mp4", ".webm" => "video/webm", ".mp3" => "audio/mpeg", ".wav" => "audio/wav", ".pdf" => "application/pdf", _ => "application/octet-stream" };
 
     private static List<(string Path, string Sha256, long? Length)> GetAttachmentEntries(ExportModel model)
     {
