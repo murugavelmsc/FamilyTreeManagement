@@ -47,9 +47,6 @@ public class FamilyTreeDbContext : DbContext
             entity.Property(e => e.RowVersion).IsRowVersion();
             entity.Property(e => e.FamilyName).IsRequired().HasMaxLength(150);
             entity.Property(e => e.Description).HasMaxLength(500);
-            entity.Property(e => e.AlbumName).HasMaxLength(150);
-            entity.Property(e => e.LocationName).HasMaxLength(200);
-            entity.Property(e => e.Tags).HasMaxLength(500);
             entity.Property(e => e.FamilyCode).IsRequired().HasMaxLength(30);
             entity.Property(e => e.OwnerId).IsRequired();
             entity.Property(e => e.TimeZoneId).IsRequired().HasMaxLength(100).HasDefaultValue("UTC");
@@ -439,6 +436,9 @@ public class FamilyTreeDbContext : DbContext
             entity.Property(e => e.FilePath).IsRequired();
             entity.Property(e => e.ThumbnailPath).HasMaxLength(500);
             entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.AlbumName).HasMaxLength(150);
+            entity.Property(e => e.LocationName).HasMaxLength(200);
+            entity.Property(e => e.Tags).HasMaxLength(500);
             entity.Property(e => e.UploadedBy).HasMaxLength(100);
             entity.Property(e => e.IsDeleted).HasDefaultValue(false);
             entity.HasQueryFilter(e => !e.IsDeleted);
