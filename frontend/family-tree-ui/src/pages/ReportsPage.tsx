@@ -9,6 +9,8 @@ type Relationship = { personId: string; relatedPersonId: string; relationshipTyp
 type Event = { id: string; eventType: number; eventDate: string; title: string; description?: string; personId?: string; personName?: string };
 type Location = { id: string; locationName: string; city?: string; state?: string; country?: string };
 type TreeNode = { name: string; children?: TreeNode[] };
+type FamilyStatistics = { totalMembers: number; livingMembers: number; deceasedMembers: number; maleMembers: number; femaleMembers: number; otherOrUnknownGender: number; averageRecordedAge?: number | null; oldestRecordedAge?: number | null; marriages: number; historicalEvents: number; recordedLocations: number; generations: number; earliestBirthYear?: number | null; latestBirthYear?: number | null };
+type GenerationReport = { generationCount: number; generations: Array<{ generation: number; memberCount: number; members: Array<{ id: string; name: string; birthYear?: number | null; deceased: boolean }> }> };
 type ReportType = 'tree' | 'person' | 'book';
 
 const relationshipNames = ['', 'Father', 'Mother', 'Son', 'Daughter', 'Brother', 'Sister', 'Husband', 'Wife', 'Grandfather', 'Grandmother', 'Uncle', 'Aunt', 'Cousin', 'Parent', 'Child', 'Spouse', 'Partner'];
@@ -27,6 +29,8 @@ export default function ReportsPage() {
   const [events, setEvents] = useState<Event[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [tree, setTree] = useState<TreeNode[]>([]);
+  const [statistics, setStatistics] = useState<FamilyStatistics | null>(null);
+  const [generationReport, setGenerationReport] = useState<GenerationReport | null>(null);
   const [personId, setPersonId] = useState('');
   const [message, setMessage] = useState('');
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
@@ -48,16 +52,22 @@ export default function ReportsPage() {
     setRelationships([]);
     setEvents([]);
     setTree([]);
+    setStatistics(null);
+    setGenerationReport(null);
     if (!id) return;
     try {
-      const [peopleResponse, eventsResponse, treeResponse] = await Promise.all([
+      const [peopleResponse, eventsResponse, treeResponse, statisticsResponse, generationResponse] = await Promise.all([
         apiClient.get<Person[]>(`/Persons/family/${id}`),
         apiClient.get<Event[]>(`/FamilyEvents/timeline/${id}`, { params: { pageNumber: 1, pageSize: 500 } }),
-        apiClient.get<{ nodes?: TreeNode[] }>(`/Relationships/family/${id}/tree`)
+        apiClient.get<{ nodes?: TreeNode[] }>(`/Relationships/family/${id}/tree`),
+        apiClient.get<FamilyStatistics>(`/reports/family/${id}/statistics`),
+        apiClient.get<GenerationReport>(`/reports/family/${id}/generations`)
       ]);
       setPeople(peopleResponse.data);
       setEvents(eventsResponse.data);
       setTree(treeResponse.data.nodes ?? []);
+      setStatistics(statisticsResponse.data);
+      setGenerationReport(generationResponse.data);
       setMessage('');
     } catch { setMessage(t("Unable to load report data for this family.")); }
   };
@@ -80,7 +90,7 @@ export default function ReportsPage() {
     setIsDownloadingPdf(true);
     setMessage('');
     try {
-      const response = await apiClient.get(`/reports/family/${familyId}/pdf`, { responseType: 'blob' });
+      const response = await apiClient.get(`/reports/family/${familyId}/pdf`, { params: { language }, responseType: 'blob' });
       const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
       const link = document.createElement('a');
       link.href = url;
@@ -115,7 +125,7 @@ export default function ReportsPage() {
         <Typography variant="h4">{t('Family Reports')}</Typography>
         <Stack direction="row" spacing={1}>
           <Button variant="outlined" onClick={() => window.print()} disabled={!familyId}>{t("Print preview")}</Button>
-          <Button className="print-action" variant="contained" onClick={() => void downloadFamilyPdf()} disabled={!familyId || reportType !== 'tree' || isDownloadingPdf}>
+          <Button className="print-action" variant="contained" onClick={() => void downloadFamilyPdf()} disabled={!familyId || isDownloadingPdf}>
             {isDownloadingPdf ? <CircularProgress size={20} color="inherit" /> : 'Download family PDF'}
           </Button>
         </Stack>
@@ -138,6 +148,31 @@ export default function ReportsPage() {
             <MenuItem value="">{t("Select a person")}</MenuItem>
             {people.map((person) => <MenuItem key={person.id} value={person.id}>{nameOf(person)}</MenuItem>)}
           </TextField>
+        )}
+
+        {familyId && statistics && (
+          <Box>
+            <Typography variant="h5">{t("Family statistics")}</Typography>
+            <Table size="small"><TableBody>
+              <TableRow><TableCell>{t("Total members")}</TableCell><TableCell align="right">{statistics.totalMembers}</TableCell><TableCell>{t("Living")}</TableCell><TableCell align="right">{statistics.livingMembers}</TableCell></TableRow>
+              <TableRow><TableCell>{t("Deceased")}</TableCell><TableCell align="right">{statistics.deceasedMembers}</TableCell><TableCell>{t("Marriages")}</TableCell><TableCell align="right">{statistics.marriages}</TableCell></TableRow>
+              <TableRow><TableCell>{t("Male")}</TableCell><TableCell align="right">{statistics.maleMembers}</TableCell><TableCell>{t("Female")}</TableCell><TableCell align="right">{statistics.femaleMembers}</TableCell></TableRow>
+              <TableRow><TableCell>{t("Historical events")}</TableCell><TableCell align="right">{statistics.historicalEvents}</TableCell><TableCell>{t("Recorded locations")}</TableCell><TableCell align="right">{statistics.recordedLocations}</TableCell></TableRow>
+              <TableRow><TableCell>{t("Generations")}</TableCell><TableCell align="right">{statistics.generations}</TableCell><TableCell>{t("Average recorded age")}</TableCell><TableCell align="right">{statistics.averageRecordedAge ?? t("Not available")}</TableCell></TableRow>
+            </TableBody></Table>
+          </Box>
+        )}
+
+        {familyId && generationReport && (
+          <Box>
+            <Typography variant="h5">{t("Generation-wise report")}</Typography>
+            {generationReport.generations.map((generation) => (
+              <Box key={generation.generation} sx={{ mb: 1 }}>
+                <Typography variant="subtitle1">{t("Generation")} {generation.generation} ({generation.memberCount})</Typography>
+                <Typography color="text.secondary">{generation.members.map(member => member.birthYear ? member.name + ' (' + member.birthYear + ')' : member.name).join(', ')}</Typography>
+              </Box>
+            ))}
+          </Box>
         )}
 
         {familyId && reportType === 'tree' && (
