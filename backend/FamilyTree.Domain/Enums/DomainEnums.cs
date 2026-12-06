@@ -208,3 +208,10 @@ public enum FamilyAccessLevel
     Owner = FamilyOwner,
     Admin = FamilyAdmin
 }
+
+public enum ContributionStatus
+{
+    Pending = 1,
+    Approved = 2,
+    Rejected = 3
+}
