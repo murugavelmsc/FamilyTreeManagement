@@ -32,7 +32,7 @@ public sealed class FamilyContributionsController : ControllerBase
         if (!TryGetUserId(out var userId)) return Unauthorized();
         var access = await GetAccess(familyId, userId, cancellationToken);
         if (access is null) return NotFound();
-        if (access > FamilyAccessLevel.Contributor) return Forbid();
+        if (access.Value > FamilyAccessLevel.Contributor) return Forbid();
 
         var firstName = input.FirstName?.Trim();
         var lastName = input.LastName?.Trim();
@@ -77,10 +77,10 @@ public sealed class FamilyContributionsController : ControllerBase
         if (access is null) return NotFound();
         var query = _dbContext.FamilyContributions.AsNoTracking()
             .Where(item => item.FamilyId == familyId);
-        if (access > FamilyAccessLevel.Editor)
+        if (access.Value > FamilyAccessLevel.Editor)
             query = query.Where(item => item.SubmittedByUserId == userId);
 
-        var canReview = access <= FamilyAccessLevel.Editor;
+        var canReview = access.Value <= FamilyAccessLevel.Editor;
         var items = await query.OrderByDescending(item => item.SubmittedAt)
             .Take(200)
             .Select(item => new
