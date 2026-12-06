@@ -1,7 +1,8 @@
 import { createTheme } from '@mui/material';
 
 export const createAppTheme = (mode: 'light' | 'dark') => createTheme({
-  palette: mode === 'dark' ? {
+  palette: {
+    ...(mode === 'dark' ? {
     mode: 'dark',
     primary: { main: '#8fc5a1', dark: '#6ca982', light: '#c0e2ca' },
     secondary: { main: '#d5a889', dark: '#b98768', light: '#ead0bf' },
@@ -15,7 +16,7 @@ export const createAppTheme = (mode: 'light' | 'dark') => createTheme({
     background: { default: '#f4f6f2', paper: '#ffffff' },
     text: { primary: '#1d2b24', secondary: '#65736b' },
     divider: '#e7ece7'
-  },
+    }),
     success: { main: '#38815f' },
     warning: { main: '#ad773c' },
     error: { main: '#b94b4b' },
