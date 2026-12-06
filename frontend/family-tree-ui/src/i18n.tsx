@@ -520,12 +520,10 @@ const translations: Record<LanguageCode, TranslationMap> = {
     'Custom category': 'தனிப்பயன் வகை',
     'Birth Certificate': 'பிறப்புச் சான்றிதழ்',
     'ID Proof': 'அடையாளச் சான்று',
-    'Education': 'கல்வி',
     'Marriage Record': 'திருமணப் பதிவு',
     'Death Certificate': 'இறப்புச் சான்றிதழ்',
     'Medical Record': 'மருத்துவப் பதிவு',
     'Property Record': 'சொத்துப் பதிவு',
-    'Other': 'மற்றவை',
   },
   hi: {
     'Family Tree Management': 'पारिवारिक वंश-वृक्ष प्रबंधन',
@@ -1042,12 +1040,10 @@ const translations: Record<LanguageCode, TranslationMap> = {
     'Custom category': 'कस्टम श्रेणी',
     'Birth Certificate': 'जन्म प्रमाणपत्र',
     'ID Proof': 'पहचान प्रमाण',
-    'Education': 'शिक्षा',
     'Marriage Record': 'विवाह अभिलेख',
     'Death Certificate': 'मृत्यु प्रमाणपत्र',
     'Medical Record': 'चिकित्सा अभिलेख',
     'Property Record': 'संपत्ति अभिलेख',
-    'Other': 'अन्य',
   }
 };
 
