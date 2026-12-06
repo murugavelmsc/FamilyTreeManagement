@@ -80,6 +80,7 @@ public sealed class FamilyContributionsController : ControllerBase
         if (access > FamilyAccessLevel.Editor)
             query = query.Where(item => item.SubmittedByUserId == userId);
 
+        var canReview = access <= FamilyAccessLevel.Editor;
         var items = await query.OrderByDescending(item => item.SubmittedAt)
             .Take(200)
             .Select(item => new
@@ -89,7 +90,7 @@ public sealed class FamilyContributionsController : ControllerBase
                 item.ReviewedByUserId, item.ReviewedAt, item.ReviewNote
             })
             .ToListAsync(cancellationToken);
-        return Ok(items);
+        return Ok(new { canReview, contributions = items });
     }
 
     [HttpPost("{id:guid}/review")]
@@ -123,6 +124,7 @@ public sealed class FamilyContributionsController : ControllerBase
                 LastName = proposal.LastName,
                 Gender = proposal.Gender,
                 DateOfBirth = proposal.DateOfBirth,
+                Notes = proposal.Notes,
                 IsAlive = true,
                 CreatedDate = DateTime.UtcNow
             });
