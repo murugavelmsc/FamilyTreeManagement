@@ -770,7 +770,7 @@ public class ImportExportController : ControllerBase
         IEnumerable<string> ChildrenOf(string? firstId, string? secondId) =>
             model.Relationships.Where(link =>
                 (link.Type == RelationshipType.Parent && (link.From == firstId || link.From == secondId)) ||
-                (link.Type is RelationshipType.Child or RelationshipType.Son or RelationshipType.Daughter or RelationshipType.BiologicalChild &&
+                ((link.Type is RelationshipType.Child or RelationshipType.Son or RelationshipType.Daughter or RelationshipType.BiologicalChild) &&
                  (link.To == firstId || link.To == secondId)))
                 .Select(link => link.Type == RelationshipType.Parent ? link.To : link.From);
 
@@ -786,7 +786,7 @@ public class ImportExportController : ControllerBase
             if (parent == null) continue;
             var childIds = model.Relationships.Where(link => link.Type == RelationshipType.Parent && link.From == parentId)
                 .Select(link => link.To);
-            WriteFamily(parent.Gender == Gender.Male ? parentId : null,
+            WriteFamily(parent.Gender == Gender.Female ? null : parentId,
                 parent.Gender == Gender.Female ? parentId : null, null, childIds);
         }
         builder.AppendLine("0 TRLR");
