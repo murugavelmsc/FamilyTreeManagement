@@ -68,6 +68,8 @@ public class ImportExportController : ControllerBase
                     media.ThumbnailFileSizeBytes = archive.GetEntry(media.ThumbnailArchivePath)!.Length;
                 }
             }
+            if (archive.Entries.Where(entry => entry.FullName.StartsWith("attachments/", StringComparison.Ordinal)).Sum(entry => entry.Length) > 900_000_000)
+                throw new InvalidDataException("Family attachments exceed the 900 MB archive limit.");
             var payload = JsonSerializer.SerializeToUtf8Bytes(model, new JsonSerializerOptions { WriteIndented = true });
             var manifest = new BackupManifest
             {
