@@ -11,7 +11,6 @@ public class DocumentDto
     public string? ContentType { get; set; }
     public long FileSizeBytes { get; set; }
     public string? Description { get; set; }
-    public string Category { get; set; } = "Other";
     public Guid DocumentGroupId { get; set; }
     public int VersionNumber { get; set; }
     public bool IsCurrent { get; set; }
@@ -26,6 +25,7 @@ public class CreateDocumentDto
     public string DocumentType { get; set; } = string.Empty;
     public string FilePath { get; set; } = string.Empty;
     public string? Description { get; set; }
+    public string Category { get; set; } = "Other";
     public FamilyTree.Domain.Enums.DocumentAccessLevel AccessLevel { get; set; } = FamilyTree.Domain.Enums.DocumentAccessLevel.FamilyOnly;
 }
 
@@ -35,6 +35,7 @@ public class UpdateDocumentDto
     public string DocumentName { get; set; } = string.Empty;
     public string DocumentType { get; set; } = string.Empty;
     public string? Description { get; set; }
+    public string Category { get; set; } = "Other";
     public FamilyTree.Domain.Enums.DocumentAccessLevel AccessLevel { get; set; } = FamilyTree.Domain.Enums.DocumentAccessLevel.FamilyOnly;
 }
 
