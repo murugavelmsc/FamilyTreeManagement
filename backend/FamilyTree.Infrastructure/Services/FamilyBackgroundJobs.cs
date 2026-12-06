@@ -175,11 +175,13 @@ public sealed class FamilyBackgroundJobs
                         !existingKeys.Add((userId, person.Id)))
                         continue;
 
+                    var (birthdayTitle, birthdayBody) = GetBirthdayNotificationText(
+                        users[userId].PreferredLanguage, person.FirstName, person.LastName);
                     var message = new NotificationMessage(
                         userId,
                         NotificationType.Birthday,
-                        "Birthday reminder",
-                        $"Today is {person.FirstName} {person.LastName}'s birthday.",
+                        birthdayTitle,
+                        birthdayBody,
                         person.Id,
                         "Person");
                     notificationsToSend.Add((
@@ -214,6 +216,24 @@ public sealed class FamilyBackgroundJobs
 
         _logger.LogInformation("SendBirthdayNotifications found {BirthdayCount} birthdays for {Date}.", birthdayCount, now.UtcDateTime);
     }
+
+
+    private static (string Title, string Body) GetBirthdayNotificationText(
+        string? preferredLanguage, string firstName, string lastName) =>
+        preferredLanguage?.ToLowerInvariant() switch
+        {
+            "ta" => ("பிறந்தநாள் நினைவூட்டல்", $"{firstName} {lastName} அவர்களின் பிறந்தநாள் இன்று."),
+            "hi" => ("जन्मदिन अनुस्मारक", "आज " + $"{firstName} {lastName}" + " का जन्मदिन है।"),
+            _ => ("Birthday reminder", $"Today is {firstName} {lastName}'s birthday.")
+        };
+
+    private static (string Title, string Body) GetAnniversaryNotificationText(string? preferredLanguage) =>
+        preferredLanguage?.ToLowerInvariant() switch
+        {
+            "ta" => ("திருமண நாள் நினைவூட்டல்", "இன்று குடும்பத்தில் ஒரு திருமண நாள்."),
+            "hi" => ("वर्षगाँठ अनुस्मारक", "आज परिवार में एक विवाह वर्षगाँठ है।"),
+            _ => ("Anniversary reminder", "A family anniversary is today.")
+        };
 
     // A bad or unknown time zone ID must not stop reminders for every other family.
     private TimeZoneInfo ResolveTimeZone(string? timeZoneId)
@@ -320,11 +340,13 @@ public sealed class FamilyBackgroundJobs
                         !existingKeys.Add((userId, marriage.Id)))
                         continue;
 
+                    var (anniversaryTitle, anniversaryBody) =
+                        GetAnniversaryNotificationText(users[userId].PreferredLanguage);
                     var message = new NotificationMessage(
                         userId,
                         NotificationType.Anniversary,
-                        "Anniversary reminder",
-                        "A family anniversary is today.",
+                        anniversaryTitle,
+                        anniversaryBody,
                         marriage.Id,
                         "Marriage");
                     pending.Add((
