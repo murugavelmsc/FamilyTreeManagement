@@ -234,11 +234,11 @@ const getInitials = (name: string) => {
   return initials || 'NA';
 };
 
-const getPersonAge = (dateOfBirth?: string) => {
-  if (!dateOfBirth) return 'N/A';
+const getPersonAge = (dateOfBirth: string | undefined, t: (phrase: string) => string) => {
+  if (!dateOfBirth) return t('Not available');
 
   const birthDate = new Date(dateOfBirth);
-  if (Number.isNaN(birthDate.getTime())) return 'N/A';
+  if (Number.isNaN(birthDate.getTime())) return t('Not available');
 
   const today = new Date();
   let age = today.getFullYear() - birthDate.getFullYear();
@@ -248,21 +248,21 @@ const getPersonAge = (dateOfBirth?: string) => {
     age -= 1;
   }
 
-  return `${age} years`;
+  return `${age} ${t('years')}`;
 };
 
-const formatPersonTooltip = (name: string, phone?: string, dateOfBirth?: string, currentLocation?: string) => {
-  const safeName = name?.trim() || 'Unnamed person';
-  const safePhone = phone?.trim() || 'N/A';
-  const safeAge = getPersonAge(dateOfBirth);
-  const safeLocation = currentLocation?.trim() || 'N/A';
+const formatPersonTooltip = (name: string, phone: string | undefined, dateOfBirth: string | undefined, currentLocation: string | undefined, t: (phrase: string) => string) => {
+  const safeName = name?.trim() || t('Unnamed person');
+  const safePhone = phone?.trim() || t('Not available');
+  const safeAge = getPersonAge(dateOfBirth, t);
+  const safeLocation = currentLocation?.trim() || t('Not available');
 
   return (
     <Box sx={{ fontFamily: 'Arial, sans-serif', lineHeight: 1.5, minWidth: 180 }}>
       <Box sx={{ fontWeight: 700, mb: 0.75 }}>{safeName}</Box>
-      <Box><Box component="span" sx={{ fontWeight: 700 }}>Mobile No:</Box> {safePhone}</Box>
-      <Box><Box component="span" sx={{ fontWeight: 700 }}>Age:</Box> {safeAge}</Box>
-      <Box><Box component="span" sx={{ fontWeight: 700 }}>Current Location:</Box> {safeLocation}</Box>
+      <Box><Box component="span" sx={{ fontWeight: 700 }} >{t('Mobile No:')}</Box> {safePhone}</Box>
+      <Box><Box component="span" sx={{ fontWeight: 700 }} >{t('Age:')}</Box> {safeAge}</Box>
+      <Box><Box component="span" sx={{ fontWeight: 700 }} >{t('Current Location:')}</Box> {safeLocation}</Box>
     </Box>
   );
 };
@@ -525,7 +525,8 @@ export const buildGraph = (
           person.name.trim(),
           person.attributes?.phone,
           person.attributes?.dateOfBirth,
-          person.attributes?.currentLocation
+          person.attributes?.currentLocation,
+          t
         ),
         role,
         roleLabel,
