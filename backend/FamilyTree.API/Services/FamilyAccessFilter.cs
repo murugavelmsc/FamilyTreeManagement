@@ -380,6 +380,27 @@ public sealed class FamilyAccessFilter : IAsyncActionFilter
             return;
         }
 
+        if (result.Value is RelationshipPathDto relationshipPath && relationshipPath.Found)
+        {
+            foreach (var step in relationshipPath.Path)
+            {
+                var pathPerson = await _dbContext.Persons.AsNoTracking()
+                    .Include(item => item.FamilyMemberships)
+                    .FirstOrDefaultAsync(item => item.Id == step.PersonId);
+                if (pathPerson == null || !await CanViewPerson(pathPerson, userId))
+                {
+                    result.Value = new RelationshipPathDto
+                    {
+                        Found = false,
+                        RelationshipLabel = "No recorded connection",
+                        Summary = "No recorded relationship path was found between these family members."
+                    };
+                    return;
+                }
+            }
+            return;
+        }
+
         if (result.Value is PersonDto person)
         {
             if (!await CanViewPerson(person, userId))
