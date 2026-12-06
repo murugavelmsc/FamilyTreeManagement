@@ -133,6 +133,8 @@ public sealed class FamilyBackgroundJobs
                         }
                     }
 
+                    if (attachmentHashes.Sum(item => item.Length) > 900_000_000)
+                        throw new InvalidDataException("Family attachments exceed the 900 MB scheduled backup limit.");
                     payload = JsonSerializer.SerializeToUtf8Bytes(new
                     {
                         People = people.Select(person => new
