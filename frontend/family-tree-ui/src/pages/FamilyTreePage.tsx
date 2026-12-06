@@ -11,6 +11,7 @@ import { useLanguage } from '../i18n';
 import FamilyTreeAlternativeViews, { type FamilyTreeDisplayMode } from '../components/FamilyTreeAlternativeViews';
 import { apiClient } from '../services/apiClient';
 import { getAccessToken } from '../services/tokenStore';
+import { buildFamilyTreeSvg, downloadFamilyTreeSvg, printFamilyTreePdf } from '../utils/familyTreeExport';
 
 type PersonAttributes = {
   personId: string;
@@ -1085,6 +1086,31 @@ export default function FamilyTreePage() {
     void reactFlow?.fitView({ padding: 0.2, duration: 500 });
   };
 
+  const getTreeExport = () => buildFamilyTreeSvg(
+    graph.nodes,
+    graph.edges,
+    selectedFamily?.familyName ? `${selectedFamily.familyName} — ${t('Family Tree')}` : t('Family Tree')
+  );
+
+  const exportTreeAsSvg = () => {
+    try {
+      const title = selectedFamily?.familyName ? `${selectedFamily.familyName} — ${t('Family Tree')}` : t('Family Tree');
+      downloadFamilyTreeSvg(getTreeExport(), title);
+      setMessage(t('SVG downloaded.'));
+    } catch {
+      setMessage(t('Unable to export family tree.'));
+    }
+  };
+
+  const printTreeAsPdf = () => {
+    try {
+      printFamilyTreePdf(getTreeExport(), selectedFamily?.familyName ? `${selectedFamily.familyName} — ${t('Family Tree')}` : t('Family Tree'));
+      setMessage(t('Print dialog opened. Choose Save as PDF.'));
+    } catch {
+      setMessage(t('Unable to export family tree.'));
+    }
+  };
+
   const expandAllBranches = () => {
     setExpandedBranchIds(Object.fromEntries(
       graph.nodes
@@ -1248,6 +1274,8 @@ export default function FamilyTreePage() {
                 <Button size="small" onClick={centerSelectedPerson}>{t("Center")}</Button>
                 <Button size="small" onClick={expandAllBranches}>{t("Expand All")}</Button>
                 <Button size="small" onClick={collapseAllBranches}>{t("Collapse All")}</Button>
+                <Button size="small" variant="outlined" onClick={exportTreeAsSvg} disabled={graph.nodes.length === 0}>{t('Export SVG')}</Button>
+                <Button size="small" variant="outlined" onClick={printTreeAsPdf} disabled={graph.nodes.length === 0}>{t('Print / Save PDF')}</Button>
               </Stack>
             </Stack>
 
