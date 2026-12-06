@@ -270,7 +270,7 @@ export default function DashboardPage({ language }: { language: LanguageCode }) 
                 <Typography component="h2" variant="h5">{text.upcoming}</Typography>
               </Box>
               <Button component={Link} to="/calendar" endIcon={<ArrowForwardRounded />} className="panel-link">
-                Open calendar
+                {t("Open calendar")}
               </Button>
             </Stack>
             {eventHighlights.some((event) => event.count > 0) ? (
@@ -282,7 +282,7 @@ export default function DashboardPage({ language }: { language: LanguageCode }) 
                       <Typography fontWeight={600}>{event.title}</Typography>
                       <Typography variant="body2" color="text.secondary">{localizeMetricDate(event.date, language)}</Typography>
                     </Box>
-                    <Chip size="small" label={`${event.count} ${event.count === 1 ? 'event' : 'events'}`} className="event-count" />
+                    <Chip size="small" label={`${event.count} ${t(event.count === 1 ? 'event' : 'events')}`} className="event-count" />
                   </Stack>
                 ))}
               </Stack>
@@ -294,10 +294,10 @@ export default function DashboardPage({ language }: { language: LanguageCode }) 
                     ? 'Upcoming milestones will appear once your archive is connected.'
                     : hasFamilyData
                       ? text.noUpcoming
-                      : 'Your family’s birthdays and milestones will appear here.'}
+                      : t("Your family’s birthdays and milestones will appear here.")}
                 </Typography>
                 <Button component={Link} to="/calendar" size="small" endIcon={<ArrowForwardRounded />}>
-                  Plan a family moment
+                  {t("Plan a family moment")}
                 </Button>
               </Box>
             )}
@@ -319,13 +319,13 @@ export default function DashboardPage({ language }: { language: LanguageCode }) 
               <Box className="snapshot-empty">
                 <Typography variant="body2" color="text.secondary">
                   {dataError
-                    ? 'Your family snapshot will appear once your archive is connected.'
+                    ? t("Your family snapshot will appear once your archive is connected.")
                     : hasFamilyData
-                      ? 'As your family tree grows, a generation-by-generation view will take shape here.'
-                      : 'Build your first tree to see how your family spans generations.'}
+                      ? t("As your family tree grows, a generation-by-generation view will take shape here.")
+                      : t("Build your first tree to see how your family spans generations.")}
                 </Typography>
                 <Button component={Link} to="/tree" size="small" endIcon={<ArrowForwardRounded />}>
-                  View family tree
+                  {t("View family tree")}
                 </Button>
               </Box>
             )}
@@ -341,10 +341,10 @@ export default function DashboardPage({ language }: { language: LanguageCode }) 
           </Box>
         </Stack>
         <Grid2 container spacing={1.5}>
-          <QuickLink title={t("Family tree")} description="See how everyone connects" to="/tree" icon={<AccountTreeRounded />} />
-          <QuickLink title={t("People & profiles")} description="Remember every family member" to="/persons" icon={<GroupsRounded />} />
-          <QuickLink title={t("Stories & timeline")} description="Keep life’s moments in order" to="/timeline" icon={<TimelineRounded />} />
-          <QuickLink title={t("Places & origins")} description="Explore the places you share" to="/family-map" icon={<LocationOnRounded />} />
+          <QuickLink title={t("Family tree")} description={t("See how everyone connects")} to="/tree" icon={<AccountTreeRounded />} />
+          <QuickLink title={t("People & profiles")} description={t("Remember every family member")} to="/persons" icon={<GroupsRounded />} />
+          <QuickLink title={t("Stories & timeline")} description={t("Keep life’s moments in order")} to="/timeline" icon={<TimelineRounded />} />
+          <QuickLink title={t("Places & origins")} description={t("Explore the places you share")} to="/family-map" icon={<LocationOnRounded />} />
         </Grid2>
       </Box>
     </Stack>
