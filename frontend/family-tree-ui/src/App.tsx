@@ -4,6 +4,7 @@ import {
   CalendarMonthRounded,
   DescriptionRounded,
   Diversity3Rounded,
+  EventRounded,
   FamilyRestroomRounded,
   FavoriteRounded,
   FolderSharedRounded,
@@ -70,6 +71,7 @@ const GlobalSearchPage = lazy(() => import('./pages/GlobalSearchPage'));
 const FamilySharingPage = lazy(() => import('./pages/FamilySharingPage'));
 const ImportExportPage = lazy(() => import('./pages/ImportExportPage'));
 const FamilyCalendarPage = lazy(() => import('./pages/FamilyCalendarPage'));
+const FamilyEventManagementPage = lazy(() => import('./pages/FamilyEventManagementPage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 const DocumentManagementPage = lazy(() => import('./pages/DocumentManagementPage'));
 const GenerationManagementPage = lazy(() => import('./pages/GenerationManagementPage'));
@@ -102,6 +104,7 @@ const navigationSections: Array<{ label: string; items: NavigationItem[] }> = [
     items: [
       { label: 'Timeline', path: '/timeline', icon: <TimelineRounded /> },
       { label: 'Calendar', path: '/calendar', icon: <CalendarMonthRounded /> },
+      { label: 'Events', path: '/events', icon: <EventRounded /> },
       { label: 'Locations', path: '/locations', icon: <LocationOnRounded /> },
       { label: 'Family map', path: '/family-map', icon: <MapRounded /> },
       { label: 'Photos & media', path: '/media', icon: <PhotoLibraryRounded /> },
@@ -337,6 +340,7 @@ export default function App() {
                 <Route path="/marriages" element={<MarriageManagementPage />} />
                 <Route path="/timeline" element={<FamilyTimelinePage />} />
                 <Route path="/calendar" element={<FamilyCalendarPage />} />
+                <Route path="/events" element={<FamilyEventManagementPage />} />
                 <Route path="/media" element={<MediaGalleryPage />} />
                 <Route path="/locations" element={<LocationManagementPage />} />
                 <Route path="/family-map" element={<FamilyMapPage />} />
