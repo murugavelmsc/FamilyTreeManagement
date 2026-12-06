@@ -14,6 +14,7 @@ using ClosedXML.Excel;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Security.Claims;
+using System.Text.Json.Serialization;
 using FamilyTree.Application.Interfaces;
 
 namespace FamilyTree.API.Controllers;
@@ -571,7 +572,7 @@ public class ImportExportController : ControllerBase
 
     private static List<(string Path, string Sha256, long? Length)> GetAttachmentEntries(ExportModel model)
     {
-        var entries = new List<(string Path, string Sha256, long Length)>();
+        var entries = new List<(string Path, string Sha256, long? Length)>();
         entries.AddRange(model.Documents.Select(item => (item.ArchivePath, item.Sha256, (long?)item.FileSizeBytes)));
         entries.AddRange(model.Media.Select(item => (item.ArchivePath, item.Sha256, (long?)item.FileSizeBytes)));
         entries.AddRange(model.Media.Where(item => item.ThumbnailArchivePath != null).Select(item => (item.ThumbnailArchivePath!, item.ThumbnailSha256, (long?)item.ThumbnailFileSizeBytes)));
@@ -801,6 +802,7 @@ public class ImportExportController : ControllerBase
         public long FileSizeBytes { get; set; } public string? Description { get; set; }
         public Guid DocumentGroupId { get; set; } public int VersionNumber { get; set; } public bool IsCurrent { get; set; }
         public DocumentAccessLevel AccessLevel { get; set; } public DateTime UploadedDate { get; set; }
+        [JsonIgnore] public string FilePath { get; set; } = string.Empty;
         public string ArchivePath { get; set; } = string.Empty;
         public string Sha256 { get; set; } = string.Empty;
     }
@@ -808,7 +810,8 @@ public class ImportExportController : ControllerBase
     private sealed class BackupMedia
     {
         public Guid Id { get; set; } public string? PersonId { get; set; } public string FileName { get; set; } = string.Empty;
-        public MediaType MediaType { get; set; } public long FileSizeBytes { get; set; }
+        public MediaType MediaType { get; set; } [JsonIgnore] public string FilePath { get; set; } = string.Empty;
+        [JsonIgnore] public string? ThumbnailPath { get; set; } public long FileSizeBytes { get; set; }
         public string? Description { get; set; } public string? AlbumName { get; set; }
         public DateTime? CapturedDate { get; set; } public string? LocationName { get; set; }
         public string? Tags { get; set; } public string? UploadedBy { get; set; } public DateTime UploadedDate { get; set; }
