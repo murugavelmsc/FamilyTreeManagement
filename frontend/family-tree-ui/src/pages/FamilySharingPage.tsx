@@ -30,6 +30,7 @@ export default function FamilySharingPage() {
   const [expiryDate, setExpiryDate] = useState('');
   const [notes, setNotes] = useState('');
   const [shares, setShares] = useState<Share[]>([]);
+  const [shareAccessDraft, setShareAccessDraft] = useState<Record<string, number>>({});
   const [message, setMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -49,12 +50,41 @@ export default function FamilySharingPage() {
     try {
       const response = await apiClient.get<Share[]>(`/FamilySharing/family/${family.id}`);
       setShares(response.data ?? []);
+      setShareAccessDraft(Object.fromEntries((response.data ?? []).map(share => [share.id, share.accessLevel])));
       setMessage('');
     } catch {
       setMessage(t("Unable to load family access."));
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const updateShare = async (share: Share) => {
+    const nextAccess = shareAccessDraft[share.id] ?? share.accessLevel;
+    setIsSaving(true);
+    try {
+      await apiClient.put(`/FamilySharing/${share.id}`, {
+        accessLevel: nextAccess,
+        expiryDate: share.expiryDate ?? null,
+        notes: share.notes ?? null
+      });
+      await loadShares();
+      setMessage(t("Member permissions updated."));
+    } catch {
+      setMessage(t("Unable to update member permissions."));
+    } finally { setIsSaving(false); }
+  };
+
+  const removeShare = async (share: Share) => {
+    if (!window.confirm(t("Remove this member's family access?"))) return;
+    setIsSaving(true);
+    try {
+      await apiClient.delete(`/FamilySharing/${share.id}`);
+      setShares(current => current.filter(item => item.id !== share.id));
+      setMessage(t("Family access removed."));
+    } catch {
+      setMessage(t("Unable to remove family access."));
+    } finally { setIsSaving(false); }
   };
 
   const shareFamily = async () => {
@@ -136,10 +166,16 @@ export default function FamilySharingPage() {
                 <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{share.sharedWithUserId}</Typography>
                 {share.notes && <Typography variant="caption" color="text.secondary">{share.notes}</Typography>}
               </Box>
-              <Chip size="small" label={accessLevels.find((level) => level.value === share.accessLevel)?.label ? t(accessLevels.find((level) => level.value === share.accessLevel)!.label) : t('Unknown access')} />
+              <TextField select size="small" label={t("Access level")} value={shareAccessDraft[share.id] ?? share.accessLevel}
+                onChange={event => setShareAccessDraft(current => ({ ...current, [share.id]: Number(event.target.value) }))}
+                sx={{ minWidth: 150 }}>
+                {accessLevels.map(level => <MenuItem key={level.value} value={level.value}>{t(level.label)}</MenuItem>)}
+              </TextField>
               <Typography variant="caption" color="text.secondary">
-                {share.expiryDate ? `Expires ${new Date(share.expiryDate).toLocaleDateString()}` : 'No expiry'}
+                {share.expiryDate ? `Expires ${new Date(share.expiryDate).toLocaleDateString()}` : t('No expiry')}
               </Typography>
+              <Button size="small" onClick={() => void updateShare(share)} disabled={isSaving || (shareAccessDraft[share.id] ?? share.accessLevel) === share.accessLevel}>{t("Save")}</Button>
+              <Button size="small" color="error" onClick={() => void removeShare(share)} disabled={isSaving}>{t("Remove")}</Button>
             </Stack>
           </Paper>
         )) : (

@@ -33,6 +33,7 @@ public class FamilyTreeDbContext : DbContext
     public DbSet<Notification> Notifications { get; set; }
     public DbSet<AuditLog> AuditLogs { get; set; }
     public DbSet<FamilySharing> FamilySharings { get; set; }
+    public DbSet<FamilyContribution> FamilyContributions { get; set; }
     public DbSet<RelationshipTypeDefinition> RelationshipTypes { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -499,6 +500,21 @@ public class FamilyTreeDbContext : DbContext
                 .OnDelete(DeleteBehavior.NoAction);
 
             entity.HasIndex(e => new { e.UserId, e.EntityName, e.ChangeDate });
+        });
+
+        modelBuilder.Entity<FamilyContribution>(entity =>
+        {
+            entity.ToTable("FamilyContributions");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.RowVersion).IsRowVersion();
+            entity.Property(item => item.ProposalType).IsRequired().HasMaxLength(50);
+            entity.Property(item => item.ProposedData).IsRequired();
+            entity.Property(item => item.Status).HasConversion<int>();
+            entity.Property(item => item.ReviewNote).HasMaxLength(1000);
+            entity.Property(item => item.IsDeleted).HasDefaultValue(false);
+            entity.HasQueryFilter(item => !item.IsDeleted);
+            entity.HasIndex(item => new { item.FamilyId, item.Status, item.SubmittedAt });
+            entity.HasIndex(item => item.SubmittedByUserId);
         });
 
         // FamilySharing configuration
