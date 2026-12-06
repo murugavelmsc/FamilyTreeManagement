@@ -360,6 +360,10 @@ public class CreateMediaCommandHandler : IRequestHandler<CreateMediaCommand, Med
             ThumbnailPath = request.ThumbnailPath,
             FileSizeBytes = request.FileSizeBytes,
             Description = request.Description,
+            AlbumName = request.AlbumName,
+            CapturedDate = request.CapturedDate,
+            LocationName = request.LocationName,
+            Tags = request.Tags,
             UploadedBy = request.UploadedBy,
             UploadedDate = DateTime.UtcNow,
             CreatedDate = DateTime.UtcNow
@@ -393,6 +397,10 @@ public class UpdateMediaCommandHandler : IRequestHandler<UpdateMediaCommand, Med
 
         if (request.Description != null)
             media.Description = request.Description;
+        if (request.AlbumName != null) media.AlbumName = request.AlbumName;
+        if (request.CapturedDate.HasValue) media.CapturedDate = request.CapturedDate;
+        if (request.LocationName != null) media.LocationName = request.LocationName;
+        if (request.Tags != null) media.Tags = request.Tags;
         if (request.MediaType.HasValue)
             media.MediaType = request.MediaType.Value;
         media.UpdatedDate = DateTime.UtcNow;
