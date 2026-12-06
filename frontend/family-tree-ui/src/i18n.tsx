@@ -489,6 +489,12 @@ const translations: Record<LanguageCode, TranslationMap> = {
     "Remember every family member": "ஒவ்வொரு குடும்ப உறுப்பினரையும் நினைவில் வைத்திருங்கள்",
     "Keep life’s moments in order": "வாழ்க்கையின் தருணங்களை வரிசைப்படுத்திப் பாதுகாக்கவும்",
     "Explore the places you share": "நீங்கள் பகிர்ந்து கொண்ட இடங்களை ஆராயுங்கள்",
+    "Not available": "கிடைக்கவில்லை",
+    "years": "ஆண்டுகள்",
+    "Unnamed person": "பெயரிடப்படாத உறுப்பினர்",
+    "Mobile No:": "கைபேசி எண்:",
+    "Age:": "வயது:",
+    "Current Location:": "தற்போதைய இருப்பிடம்:",
   hi: {
     'Family Tree Management': 'पारिवारिक वंश-वृक्ष प्रबंधन',
     'Sign in': 'साइन इन',
@@ -971,6 +977,12 @@ const translations: Record<LanguageCode, TranslationMap> = {
     "Remember every family member": "परिवार के हर सदस्य को याद रखें",
     "Keep life’s moments in order": "जीवन के पलों को क्रम में सहेजें",
     "Explore the places you share": "उन स्थानों को जानें जिन्हें आप साझा करते हैं",
+    "Not available": "उपलब्ध नहीं",
+    "years": "वर्ष",
+    "Unnamed person": "अनाम सदस्य",
+    "Mobile No:": "मोबाइल नंबर:",
+    "Age:": "आयु:",
+    "Current Location:": "वर्तमान स्थान:",
   }
 };
 
