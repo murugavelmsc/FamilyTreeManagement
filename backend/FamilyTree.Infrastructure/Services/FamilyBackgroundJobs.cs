@@ -47,6 +47,9 @@ public sealed class FamilyBackgroundJobs
             return;
         }
 
+        if (_serviceProvider == null)
+            throw new InvalidOperationException("Blob storage is required for complete scheduled family backups.");
+        var blobStorage = _serviceProvider.GetRequiredService<IBlobStorageService>();
         var directory = Path.GetFullPath(backupDirectory);
         Directory.CreateDirectory(directory);
         var families = await _dbContext.Families.AsNoTracking().ToListAsync(cancellationToken);
@@ -66,76 +69,203 @@ public sealed class FamilyBackgroundJobs
                 .Where(item => item.FamilyId == family.Id).ToListAsync(cancellationToken);
             var events = await _dbContext.FamilyEvents.AsNoTracking()
                 .Where(item => item.FamilyId == family.Id).ToListAsync(cancellationToken);
+            var documents = await _dbContext.Documents.AsNoTracking()
+                .Where(item => personIds.Contains(item.PersonId)).ToListAsync(cancellationToken);
+            var media = await _dbContext.Media.AsNoTracking()
+                .Where(item => item.FamilyId == family.Id).ToListAsync(cancellationToken);
 
-            var payload = JsonSerializer.SerializeToUtf8Bytes(new
+            var documentBackups = documents.Select(item => new ScheduledDocumentBackup
             {
-                People = people.Select(person => new
-                {
-                    ExternalId = person.Id.ToString(), person.FirstName, person.MiddleName, person.LastName,
-                    person.Gender, person.DateOfBirth, person.DateOfDeath
-                }),
-                Relationships = relationships.Select(item => new
-                {
-                    From = item.PersonId.ToString(), To = item.RelatedPersonId.ToString(), Type = item.RelationshipType
-                }),
-                Locations = locations.Select(item => new
-                {
-                    PersonId = item.PersonId.ToString(), Name = item.LocationName, item.Country, item.State,
-                    item.City, item.Village, item.Latitude, item.Longitude
-                }),
-                Marriages = marriages.Select(item => new
-                {
-                    Person1Id = item.Person1Id.ToString(), Person2Id = item.Person2Id.ToString(),
-                    Date = item.MarriageDate, Place = item.MarriagePlace
-                }),
-                Events = events.Select(item => new
-                {
-                    PersonId = item.PersonId?.ToString(), Type = item.EventType, Date = item.EventDate,
-                    item.Title, item.Location, item.Description
-                })
-            }, new JsonSerializerOptions { WriteIndented = true });
-
-            var checksum = Convert.ToHexString(SHA256.HashData(payload));
-            var manifest = JsonSerializer.SerializeToUtf8Bytes(new
+                Id = item.Id, PersonId = item.PersonId.ToString(), DocumentName = item.DocumentName,
+                DocumentType = item.DocumentType, Category = item.Category, ContentType = item.ContentType,
+                FileSizeBytes = item.FileSizeBytes, Description = item.Description, DocumentGroupId = item.DocumentGroupId,
+                VersionNumber = item.VersionNumber, IsCurrent = item.IsCurrent, AccessLevel = item.AccessLevel,
+                UploadedDate = item.UploadedDate, ArchivePath = $"attachments/documents/{item.Id:N}/file"
+            }).ToList();
+            var mediaBackups = media.Select(item => new ScheduledMediaBackup
             {
-                FamilyId = family.Id, FamilyName = family.FamilyName, CreatedAtUtc = DateTime.UtcNow,
-                SchemaVersion = 1, PayloadSha256 = checksum
-            }, new JsonSerializerOptions { WriteIndented = true });
+                Id = item.Id, PersonId = item.PersonId?.ToString(), FileName = item.FileName, MediaType = item.MediaType,
+                FileSizeBytes = item.FileSizeBytes, Description = item.Description, AlbumName = item.AlbumName,
+                CapturedDate = item.CapturedDate, LocationName = item.LocationName, Tags = item.Tags,
+                UploadedBy = item.UploadedBy, UploadedDate = item.UploadedDate,
+                ArchivePath = $"attachments/media/{item.Id:N}/file",
+                ThumbnailArchivePath = item.ThumbnailPath == null ? null : $"attachments/media/{item.Id:N}/thumbnail",
+                ContentType = GetMediaContentType(item.FileName, item.MediaType)
+            }).ToList();
 
             var fileName = $"family-{family.Id:N}-{DateTime.UtcNow:yyyyMMdd}.zip";
             var finalPath = Path.Combine(directory, fileName);
             var temporaryPath = finalPath + ".tmp";
+            byte[] payload;
+            byte[] manifest;
+            var attachmentHashes = new List<(string Path, string Hash, long Length)>();
+
             await using (var output = new FileStream(temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None))
             {
-                using var archive = new ZipArchive(output, ZipArchiveMode.Create, true);
-                var dataEntry = archive.CreateEntry("family.json", CompressionLevel.Optimal);
-                await using (var stream = dataEntry.Open()) await stream.WriteAsync(payload, cancellationToken);
-                var manifestEntry = archive.CreateEntry("manifest.json", CompressionLevel.Optimal);
-                await using (var stream = manifestEntry.Open()) await stream.WriteAsync(manifest, cancellationToken);
+                using (var archive = new ZipArchive(output, ZipArchiveMode.Create, true))
+                {
+                    foreach (var document in documentBackups)
+                    {
+                        await using var source = await blobStorage.DownloadAsync(
+                            documents.Single(item => item.Id == document.Id).FilePath, cancellationToken)
+                            ?? throw new InvalidDataException($"Document blob {document.Id} is missing; scheduled backup was not completed.");
+                        var result = await WriteScheduledAttachmentAsync(archive, document.ArchivePath, source, cancellationToken);
+                        document.Sha256 = result.Sha256;
+                        document.ArchiveFileSizeBytes = result.Length;
+                        attachmentHashes.Add((document.ArchivePath, result.Sha256, result.Length));
+                    }
+
+                    foreach (var item in mediaBackups)
+                    {
+                        var sourceMedia = media.Single(value => value.Id == item.Id);
+                        await using var source = await blobStorage.DownloadAsync(sourceMedia.FilePath, cancellationToken)
+                            ?? throw new InvalidDataException($"Media blob {item.Id} is missing; scheduled backup was not completed.");
+                        var result = await WriteScheduledAttachmentAsync(archive, item.ArchivePath, source, cancellationToken);
+                        item.Sha256 = result.Sha256;
+                        item.ArchiveFileSizeBytes = result.Length;
+                        attachmentHashes.Add((item.ArchivePath, result.Sha256, result.Length));
+                        if (item.ThumbnailArchivePath != null && sourceMedia.ThumbnailPath != null)
+                        {
+                            await using var thumbnail = await blobStorage.DownloadAsync(sourceMedia.ThumbnailPath, cancellationToken)
+                                ?? throw new InvalidDataException($"Media thumbnail {item.Id} is missing; scheduled backup was not completed.");
+                            var thumbResult = await WriteScheduledAttachmentAsync(archive, item.ThumbnailArchivePath, thumbnail, cancellationToken);
+                            item.ThumbnailSha256 = thumbResult.Sha256;
+                            item.ThumbnailFileSizeBytes = thumbResult.Length;
+                            attachmentHashes.Add((item.ThumbnailArchivePath, thumbResult.Sha256, thumbResult.Length));
+                        }
+                    }
+
+                    if (attachmentHashes.Sum(item => item.Length) > 900_000_000)
+                        throw new InvalidDataException("Family attachments exceed the 900 MB scheduled backup limit.");
+                    payload = JsonSerializer.SerializeToUtf8Bytes(new
+                    {
+                        People = people.Select(person => new
+                        {
+                            ExternalId = person.Id.ToString(), person.FirstName, person.MiddleName, person.LastName,
+                            person.Gender, person.DateOfBirth, person.DateOfDeath
+                        }),
+                        Relationships = relationships.Select(item => new
+                        {
+                            From = item.PersonId.ToString(), To = item.RelatedPersonId.ToString(), Type = item.RelationshipType
+                        }),
+                        Locations = locations.Select(item => new
+                        {
+                            PersonId = item.PersonId.ToString(), Name = item.LocationName, item.Country, item.State,
+                            item.City, item.Village, item.Latitude, item.Longitude
+                        }),
+                        Marriages = marriages.Select(item => new
+                        {
+                            Person1Id = item.Person1Id.ToString(), Person2Id = item.Person2Id.ToString(),
+                            Date = item.MarriageDate, Place = item.MarriagePlace
+                        }),
+                        Events = events.Select(item => new
+                        {
+                            PersonId = item.PersonId?.ToString(), Type = item.EventType, Date = item.EventDate,
+                            item.Title, item.Location, item.Description
+                        }),
+                        Documents = documentBackups,
+                        Media = mediaBackups
+                    }, new JsonSerializerOptions { WriteIndented = true });
+                    manifest = JsonSerializer.SerializeToUtf8Bytes(new
+                    {
+                        FamilyId = family.Id, FamilyName = family.FamilyName, CreatedAtUtc = DateTime.UtcNow,
+                        SchemaVersion = 2, PayloadSha256 = Convert.ToHexString(SHA256.HashData(payload)),
+                        AttachmentCount = attachmentHashes.Count
+                    }, new JsonSerializerOptions { WriteIndented = true });
+
+                    var dataEntry = archive.CreateEntry("family.json", CompressionLevel.Optimal);
+                    await using (var stream = dataEntry.Open()) await stream.WriteAsync(payload, cancellationToken);
+                    var manifestEntry = archive.CreateEntry("manifest.json", CompressionLevel.Optimal);
+                    await using (var stream = manifestEntry.Open()) await stream.WriteAsync(manifest, cancellationToken);
+                }
             }
 
-            var writtenPayload = await ReadBackupPayloadForVerification(temporaryPath, cancellationToken);
-            if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(payload), SHA256.HashData(writtenPayload)))
+            await using (var input = new FileStream(temporaryPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var archive = new ZipArchive(input, ZipArchiveMode.Read))
             {
-                File.Delete(temporaryPath);
-                throw new InvalidDataException($"Scheduled backup verification failed for family {family.Id}.");
+                var payloadEntry = archive.GetEntry("family.json")
+                    ?? throw new InvalidDataException("Scheduled backup is missing its data payload.");
+                await using var payloadStream = payloadEntry.Open();
+                using var payloadBuffer = new MemoryStream();
+                await payloadStream.CopyToAsync(payloadBuffer, cancellationToken);
+                var writtenPayload = payloadBuffer.ToArray();
+                if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(payload), SHA256.HashData(writtenPayload)))
+                    throw new InvalidDataException($"Scheduled backup payload verification failed for family {family.Id}.");
+                var manifestEntry = archive.GetEntry("manifest.json")
+                    ?? throw new InvalidDataException("Scheduled backup is missing its manifest.");
+                await using var manifestStream = manifestEntry.Open();
+                using var manifestBuffer = new MemoryStream();
+                await manifestStream.CopyToAsync(manifestBuffer, cancellationToken);
+                if (!manifest.AsSpan().SequenceEqual(manifestBuffer.ToArray()))
+                    throw new InvalidDataException($"Scheduled backup manifest verification failed for family {family.Id}.");
+                foreach (var attachment in attachmentHashes)
+                {
+                    var entry = archive.GetEntry(attachment.Path)
+                        ?? throw new InvalidDataException($"Scheduled backup is missing attachment {attachment.Path}.");
+                    await using var stream = entry.Open();
+                    var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken));
+                    if (entry.Length != attachment.Length || !string.Equals(hash, attachment.Hash, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException($"Scheduled backup attachment verification failed for {attachment.Path}.");
+                }
             }
+
             File.Move(temporaryPath, finalPath, true);
-            _logger.LogInformation("Created and verified scheduled family backup for {FamilyId} at {BackupPath}.",
-                family.Id, finalPath);
+            _logger.LogInformation("Created and verified complete family backup for {FamilyId} with {AttachmentCount} files at {BackupPath}.",
+                family.Id, attachmentHashes.Count, finalPath);
         }
     }
 
-    private static async Task<byte[]> ReadBackupPayloadForVerification(string path, CancellationToken cancellationToken)
+    private static async Task<(string Sha256, long Length)> WriteScheduledAttachmentAsync(
+        ZipArchive archive, string name, Stream source, CancellationToken cancellationToken)
     {
-        await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        using var archive = new ZipArchive(input, ZipArchiveMode.Read);
-        var entry = archive.GetEntry("family.json")
-            ?? throw new InvalidDataException("Scheduled backup is missing its data payload.");
-        await using var stream = entry.Open();
-        using var output = new MemoryStream();
-        await stream.CopyToAsync(output, cancellationToken);
-        return output.ToArray();
+        var entry = archive.CreateEntry(name, CompressionLevel.Optimal);
+        await using var target = entry.Open();
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[81920];
+        int read;
+        long total = 0;
+        while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            total += read;
+            if (total > 250_000_000)
+                throw new InvalidDataException($"Attachment '{name}' exceeds the 250 MB limit.");
+            hash.AppendData(buffer, 0, read);
+            await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+        }
+        return (Convert.ToHexString(hash.GetHashAndReset()), total);
+    }
+
+    private static string GetMediaContentType(string fileName, MediaType mediaType) => mediaType is MediaType.ProfilePhoto or MediaType.FamilyPhoto or MediaType.WeddingPhoto or MediaType.ChildhoodPhoto ? "image/jpeg" : Path.GetExtension(fileName).ToLowerInvariant() switch
+    {
+        ".jpg" or ".jpeg" => "image/jpeg", ".png" => "image/png", ".gif" => "image/gif",
+        ".webp" => "image/webp", ".mp4" => "video/mp4", ".webm" => "video/webm",
+        ".mp3" => "audio/mpeg", ".wav" => "audio/wav", ".pdf" => "application/pdf",
+        _ => "application/octet-stream"
+    };
+
+    private sealed class ScheduledDocumentBackup
+    {
+        public Guid Id { get; set; } public string PersonId { get; set; } = string.Empty;
+        public string DocumentName { get; set; } = string.Empty; public string DocumentType { get; set; } = string.Empty;
+        public string Category { get; set; } = "Other"; public string? ContentType { get; set; }
+        public long FileSizeBytes { get; set; } public string? Description { get; set; }
+        public Guid DocumentGroupId { get; set; } public int VersionNumber { get; set; } public bool IsCurrent { get; set; }
+        public DocumentAccessLevel AccessLevel { get; set; } public DateTime UploadedDate { get; set; }
+        public string ArchivePath { get; set; } = string.Empty; public string Sha256 { get; set; } = string.Empty;
+        public long ArchiveFileSizeBytes { get; set; }
+            }
+
+    private sealed class ScheduledMediaBackup
+    {
+        public Guid Id { get; set; } public string? PersonId { get; set; } public string FileName { get; set; } = string.Empty;
+        public MediaType MediaType { get; set; } public long FileSizeBytes { get; set; }
+        public string? Description { get; set; } public string? AlbumName { get; set; }
+        public DateTime? CapturedDate { get; set; } public string? LocationName { get; set; }
+        public string? Tags { get; set; } public string? UploadedBy { get; set; } public DateTime UploadedDate { get; set; }
+        public string ArchivePath { get; set; } = string.Empty; public string? ThumbnailArchivePath { get; set; }
+        public string Sha256 { get; set; } = string.Empty; public long ArchiveFileSizeBytes { get; set; }
+        public string ThumbnailSha256 { get; set; } = string.Empty;
+        public long ThumbnailFileSizeBytes { get; set; } public string? ContentType { get; set; }
     }
 
     public async Task PurgeExpiredDocuments(CancellationToken cancellationToken = default)
