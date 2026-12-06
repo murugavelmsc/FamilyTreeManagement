@@ -140,7 +140,6 @@ public static class RelationshipPathFinder
         {
             var link = previous[cursor];
             var current = peopleById[link.From];
-            reversed[^1] = (reversed[^1].Person, reversed[^1].LabelToNext, reversed[^1].Kind);
             reversed.Add((current, link.Label, link.Kind));
             cursor = link.From;
         }
