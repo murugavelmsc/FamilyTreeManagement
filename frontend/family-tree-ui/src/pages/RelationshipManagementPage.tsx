@@ -46,6 +46,7 @@ export default function RelationshipManagementPage() {
   const [isUpdating, setIsUpdating] = useState(false);
   const [relationshipPath, setRelationshipPath] = useState<Array<{ id: string; name: string; label: string }>>([]);
   const [relationshipSummary, setRelationshipSummary] = useState('');
+  const [isFindingRelationship, setIsFindingRelationship] = useState(false);
   const [pendingRelationships, setPendingRelationships] = useState<Array<{
     id: string;
     personId: string;
@@ -257,59 +258,6 @@ export default function RelationshipManagementPage() {
     return `${personData.firstName ?? ''} ${personData.lastName ?? ''}`.trim() || 'Unknown';
   };
 
-  const getRelationshipTypeLabel = (relationshipType: string | number | undefined, fallback = 'Relationship') => {
-    if (relationshipType === undefined || relationshipType === null || relationshipType === '') {
-      return fallback;
-    }
-
-    const normalized = typeof relationshipType === 'number'
-      ? relationshipType
-      : Number(relationshipType);
-
-    if (Number.isFinite(normalized) && normalized > 0) {
-      const match = relationshipTypeOptions.find((item) => item.relationshipTypeId === normalized);
-      return match?.name ?? fallback;
-    }
-
-    const text = String(relationshipType).trim();
-    return text || fallback;
-  };
-
-  const buildRelationshipSummary = (startPerson: PersonOption | null, targetPerson: PersonOption | null, path: Array<{ id: string; name: string; label: string }>) => {
-    if (!startPerson || !targetPerson || path.length === 0) {
-      return '';
-    }
-
-    const pathLabels = path.map((segment) => segment.label).filter(Boolean);
-    const sideLabel = pathLabels.includes('Brother') || pathLabels.includes('Sister') || pathLabels.includes('Sibling')
-      ? (startPerson.gender === 1 ? 'nephew' : 'niece')
-      : pathLabels.includes('Cousin')
-        ? 'cousin'
-        : pathLabels.includes('Mother') || pathLabels.includes('Father')
-          ? 'parent'
-          : pathLabels.includes('Child') || pathLabels.includes('Son') || pathLabels.includes('Daughter')
-            ? 'child'
-            : 'relative';
-
-    if (sideLabel === 'nephew' || sideLabel === 'niece') {
-      return `${formatPersonName(targetPerson)} is your ${sideLabel}`;
-    }
-
-    if (sideLabel === 'cousin') {
-      return `${formatPersonName(targetPerson)} is your ${path.length >= 6 ? 'second cousin' : 'cousin'}`;
-    }
-
-    if (sideLabel === 'parent') {
-      return `${formatPersonName(targetPerson)} is your ${pathLabels.includes('Mother') ? 'mother' : 'father'}`;
-    }
-
-    if (sideLabel === 'child') {
-      return `${formatPersonName(targetPerson)} is your ${pathLabels.includes('Daughter') ? 'daughter' : 'son'}`;
-    }
-
-    return `${formatPersonName(targetPerson)} is related to you through ${pathLabels.join(' → ')}`;
-  };
-
   const findRelationshipPath = async () => {
     if (!person || !relatedPerson) {
       setMessage(t("Please select both person and related person before finding a relationship."));
@@ -318,80 +266,35 @@ export default function RelationshipManagementPage() {
       return;
     }
 
-    if (person.id === relatedPerson.id) {
-      setRelationshipPath([{ id: person.id, name: formatPersonName(person), label: 'Self' }]);
-      setRelationshipSummary(`${formatPersonName(person)} is the same person.`);
-      return;
-    }
-
+    setIsFindingRelationship(true);
+    setRelationshipPath([]);
+    setRelationshipSummary('');
     try {
-      const [startRelationships, targetRelationships] = await Promise.all([
-        apiClient.get<Array<{ id: string; personId: string; relatedPersonId: string; relationshipType: string | number }>>(`/Relationships/person/${person.id}`),
-        apiClient.get<Array<{ id: string; personId: string; relatedPersonId: string; relationshipType: string | number }>>(`/Relationships/person/${relatedPerson.id}`)
-      ]);
+      const response = await apiClient.get<{
+        found: boolean;
+        degrees: number;
+        relationshipLabel: string;
+        summary: string;
+        path: Array<{ personId: string; name: string; relationshipToNext: string }>;
+      }>(`/Relationships/between/${person.id}/${relatedPerson.id}`);
 
-      const adjacency = new Map<string, Array<{ personId: string; relatedPersonId: string; relationshipType: string | number; label: string }>>();
-      const addEdge = (fromId: string, toId: string, relationshipType: string | number) => {
-        const label = getRelationshipTypeLabel(relationshipType, 'Related');
-        const current = adjacency.get(fromId) ?? [];
-        current.push({ personId: fromId, relatedPersonId: toId, relationshipType, label });
-        adjacency.set(fromId, current);
-      };
-
-      const allRelationships = [...(startRelationships.data ?? []), ...(targetRelationships.data ?? [])];
-      for (const relation of allRelationships) {
-        if (!relation.personId || !relation.relatedPersonId) continue;
-        addEdge(relation.personId, relation.relatedPersonId, relation.relationshipType);
-        addEdge(relation.relatedPersonId, relation.personId, relation.relationshipType);
+      if (!response.data.found) {
+        setRelationshipSummary(t(response.data.relationshipLabel || "No recorded connection"));
+        return;
       }
 
-      const queue: Array<{ personId: string; path: Array<{ id: string; name: string; label: string }> }> = [{
-        personId: person.id,
-        path: [{ id: person.id, name: formatPersonName(person), label: 'Self' }]
-      }];
-      const visited = new Set<string>([person.id]);
-      const previous = new Map<string, { from: string; label: string }>();
-
-      while (queue.length > 0) {
-        const current = queue.shift();
-        if (!current) break;
-
-        if (current.personId === relatedPerson.id) {
-          const path = current.path;
-          setRelationshipPath(path);
-          setRelationshipSummary(buildRelationshipSummary(person, relatedPerson, path));
-          return;
-        }
-
-        const neighbors = adjacency.get(current.personId) ?? [];
-        for (const neighbor of neighbors) {
-          if (visited.has(neighbor.relatedPersonId)) continue;
-
-          const nextPerson = persons.find((candidate) => candidate.id === neighbor.relatedPersonId);
-          if (!nextPerson) continue;
-
-          visited.add(neighbor.relatedPersonId);
-          previous.set(neighbor.relatedPersonId, { from: current.personId, label: neighbor.label });
-
-          const nextPath = [
-            ...current.path,
-            { id: nextPerson.id, name: `${nextPerson.firstName} ${nextPerson.lastName}`.trim(), label: neighbor.label }
-          ];
-
-          queue.push({ personId: neighbor.relatedPersonId, path: nextPath });
-        }
-      }
-
-      const fallbackPath = [
-        { id: person.id, name: formatPersonName(person), label: 'Self' },
-        { id: relatedPerson.id, name: formatPersonName(relatedPerson), label: 'Related' }
-      ];
-      setRelationshipPath(fallbackPath);
-      setRelationshipSummary(`${formatPersonName(relatedPerson)} is related to ${formatPersonName(person)} through the family network.`);
+      setRelationshipPath((response.data.path ?? []).map((step) => ({
+        id: step.personId,
+        name: step.name,
+        label: step.relationshipToNext
+      })));
+      setRelationshipSummary(`${formatPersonName(relatedPerson)} — ${t(response.data.relationshipLabel || "Relative")}`);
     } catch {
       setRelationshipPath([]);
       setRelationshipSummary('');
       setMessage(t("Unable to calculate the relationship path for the selected people."));
+    } finally {
+      setIsFindingRelationship(false);
     }
   };
 
@@ -837,12 +740,12 @@ export default function RelationshipManagementPage() {
               <Button variant="outlined" color="success" onClick={confirmRelationship} fullWidth>{t("Confirm Relationship")}</Button>
               <Button variant="outlined" onClick={queueRelationshipForApproval} fullWidth>{t("Add to Approval Queue")}</Button>
               <Button variant="outlined" onClick={loadAutoRelationshipSuggestions} fullWidth>{t("Auto Relationship Suggestions")}</Button>
-              <Button variant="contained" color="secondary" onClick={() => void findRelationshipPath()} fullWidth>{t("Find Relationship")}</Button>
+              <Button variant="contained" color="secondary" onClick={() => void findRelationshipPath()} fullWidth disabled={isFindingRelationship}>{isFindingRelationship ? t("Finding relationship...") : t("Find Relationship")}</Button>
             </>
           )}
         </Stack>
 
-        {relationshipPath.length > 0 && (
+        {(relationshipPath.length > 0 || relationshipSummary) && (
           <Stack spacing={1} sx={{ mt: 2, border: '1px solid rgba(0,0,0,0.12)', borderRadius: 1, p: 2, background: 'linear-gradient(180deg, #f8fafc 0%, #ffffff 100%)' }}>
             <Typography variant="subtitle2">{t("Relationship Path")}</Typography>
             <Stack spacing={0.5} alignItems="center">
@@ -851,7 +754,7 @@ export default function RelationshipManagementPage() {
                   <Typography variant="body2" sx={{ fontWeight: 600 }}>{step.name}</Typography>
                   {index < relationshipPath.length - 1 && (
                     <>
-                      <Typography variant="caption" color="primary" sx={{ fontWeight: 700, textTransform: 'uppercase' }}>{step.label}</Typography>
+                      <Typography variant="caption" color="primary" sx={{ fontWeight: 700, textTransform: 'uppercase' }}>{t(step.label)}</Typography>
                       <Typography variant="caption" sx={{ color: 'text.secondary' }}>▼</Typography>
                     </>
                   )}
