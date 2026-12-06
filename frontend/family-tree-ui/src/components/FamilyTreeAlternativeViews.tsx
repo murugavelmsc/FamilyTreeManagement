@@ -1,5 +1,6 @@
 import { Avatar, Box, Paper, Stack, Typography } from '@mui/material';
 import type { Node } from '@xyflow/react';
+import { useLanguage } from '../i18n';
 
 export type FamilyTreeDisplayMode = 'horizontal' | 'wide' | 'radial' | 'generations' | 'list';
 
@@ -28,6 +29,7 @@ const nameFromNode = (node: Node) => {
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('') || 'NA';
 
 const PersonCard = ({ node, selected, onSelect }: { node: Node; selected: boolean; onSelect: () => void }) => {
+  const { t } = useLanguage();
   const data = node.data as PersonNodeData;
   const name = nameFromNode(node);
   const role = data.roleLabel || (data.role === 'root' ? 'Selected person' : data.role === 'spouse' ? 'Spouse' : data.role === 'ancestor' ? 'Ancestor' : 'Family member');
@@ -51,23 +53,24 @@ const PersonCard = ({ node, selected, onSelect }: { node: Node; selected: boolea
         {initials(name)}
       </Avatar>
       <Box sx={{ minWidth: 0, flex: 1 }}>
-        <Typography variant="caption" sx={{ display: 'block', color: '#718078', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.06em' }}>{role}</Typography>
+        <Typography variant="caption" sx={{ display: 'block', color: '#718078', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.06em' }}>{t(role)}</Typography>
         <Typography variant="body2" noWrap sx={{ color: '#263b30', fontWeight: 750 }}>{name}</Typography>
         {year && <Typography variant="caption" color="text.secondary">{year}</Typography>}
       </Box>
-      {selected && <Typography variant="caption" sx={{ color: '#3976c6', fontWeight: 800 }}>Selected</Typography>}
+      {selected && <Typography variant="caption" sx={{ color: '#3976c6', fontWeight: 800 }}>{t('Selected')}</Typography>}
     </Paper>
   );
 };
 
 export default function FamilyTreeAlternativeViews({ mode, nodes, selectedPersonId, onSelect }: Props) {
+  const { t } = useLanguage();
   const selectedNode = nodes.find((node) => node.id === selectedPersonId) ?? nodes[0];
   const others = nodes.filter((node) => node.id !== selectedNode?.id);
 
   if (mode === 'list') {
     return (
       <Stack spacing={1.1} sx={{ p: { xs: 1, md: 2 }, maxHeight: 620, overflow: 'auto', bgcolor: '#f8faf8', borderRadius: 2 }}>
-        <Typography variant="subtitle2" sx={{ color: '#627269', mb: 0.5 }}>{nodes.length} family members · select a person to open their profile</Typography>
+        <Typography variant="subtitle2" sx={{ color: '#627269', mb: 0.5 }}>{nodes.length} {t('family members · select a person to open their profile')}</Typography>
         {nodes.map((node) => (
           <PersonCard key={node.id} node={node} selected={node.id === selectedPersonId} onSelect={() => onSelect(node.id)} />
         ))}
@@ -84,8 +87,8 @@ export default function FamilyTreeAlternativeViews({ mode, nodes, selectedPerson
           return (
             <Box key={depth} sx={{ flex: '0 0 245px', display: 'flex', flexDirection: 'column', gap: 1.2 }}>
               <Box sx={{ pb: 1, borderBottom: '1px solid #dfe7df' }}>
-                <Typography variant="overline" sx={{ color: '#829087', fontWeight: 800 }}>Generation {depth + 1}</Typography>
-                <Typography variant="caption" color="text.secondary">{generationNodes.length} {generationNodes.length === 1 ? 'person' : 'people'}</Typography>
+                <Typography variant="overline" sx={{ color: '#829087', fontWeight: 800 }}>{t('Generation')} {depth + 1}</Typography>
+                <Typography variant="caption" color="text.secondary">{generationNodes.length} {t(generationNodes.length === 1 ? 'person' : 'people')}</Typography>
               </Box>
               {generationNodes.map((node) => (
                 <PersonCard key={node.id} node={node} selected={node.id === selectedPersonId} onSelect={() => onSelect(node.id)} />
@@ -122,7 +125,7 @@ export default function FamilyTreeAlternativeViews({ mode, nodes, selectedPerson
           <PersonCard node={selectedNode} selected={selectedNode.id === selectedPersonId} onSelect={() => onSelect(selectedNode.id)} />
         </Box>
       )}
-      {nodes.length === 0 && <Typography color="text.secondary">No family members to display.</Typography>}
+      {nodes.length === 0 && <Typography color="text.secondary">{t('No family members to display.')}</Typography>}
     </Box>
   );
 }

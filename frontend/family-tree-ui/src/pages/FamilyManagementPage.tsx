@@ -1,6 +1,7 @@
 import { Autocomplete, Button, FormControlLabel, Stack, Switch, TextField, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient } from '../services/apiClient';
 
 type FamilyOption = {
@@ -16,6 +17,7 @@ type FamilyOption = {
 };
 
 export default function FamilyManagementPage() {
+  const { t } = useLanguage();
   const [families, setFamilies] = useState<FamilyOption[]>([]);
   const [selectedFamily, setSelectedFamily] = useState<FamilyOption | null>(null);
   const [familyName, setFamilyName] = useState('');
@@ -37,7 +39,7 @@ export default function FamilyManagementPage() {
         });
         setFamilies(response.data);
       } catch {
-        setMessage('Unable to load families.');
+        setMessage(t("Unable to load families."));
       }
     };
     loadFamilies();
@@ -113,7 +115,7 @@ export default function FamilyManagementPage() {
   };
 
   return (
-    <PageCard title="Family Management">
+    <PageCard title={t("Family Management")}>
       <Stack spacing={2}>
         <Typography variant="h6">{isUpdating ? 'Update Family' : 'Create New Family'}</Typography>
         {!isUpdating && (
@@ -124,40 +126,40 @@ export default function FamilyManagementPage() {
               onChange={(_, value) => handleSelectFamily(value)}
               getOptionLabel={(option) => option.familyName}
               isOptionEqualToValue={(option, value) => option.id === value.id}
-              renderInput={(params) => <TextField {...params} label="Select Family to Update" fullWidth />}
+              renderInput={(params) => <TextField {...params} label={t("Select Family to Update")} fullWidth />}
             />
             <Typography variant="caption" color="textSecondary">
               Select a family to update, or create new below
             </Typography>
           </>
         )}
-        <TextField label="Family Name" value={familyName} onChange={(e) => setFamilyName(e.target.value)} fullWidth />
-        <TextField label="Family Code (optional)" value={familyCode} onChange={(e) => setFamilyCode(e.target.value)} fullWidth />
-        <TextField label="Description" value={description} onChange={(e) => setDescription(e.target.value)} fullWidth multiline minRows={3} />
+        <TextField label={t("Family Name")} value={familyName} onChange={(e) => setFamilyName(e.target.value)} fullWidth />
+        <TextField label={t("Family Code (optional)")} value={familyCode} onChange={(e) => setFamilyCode(e.target.value)} fullWidth />
+        <TextField label={t("Description")} value={description} onChange={(e) => setDescription(e.target.value)} fullWidth multiline minRows={3} />
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-          <TextField label="Origin" value={origin} onChange={(e) => setOrigin(e.target.value)} fullWidth />
-          <TextField label="Country" value={country} onChange={(e) => setCountry(e.target.value)} fullWidth />
-          <TextField label="Region" value={region} onChange={(e) => setRegion(e.target.value)} fullWidth />
+          <TextField label={t("Origin")} value={origin} onChange={(e) => setOrigin(e.target.value)} fullWidth />
+          <TextField label={t("Country")} value={country} onChange={(e) => setCountry(e.target.value)} fullWidth />
+          <TextField label={t("Region")} value={region} onChange={(e) => setRegion(e.target.value)} fullWidth />
         </Stack>
         <TextField
-          label="Family time zone ID"
+          label={t("Family time zone ID")}
           value={timeZoneId}
           onChange={(e) => setTimeZoneId(e.target.value)}
-          helperText="Use an IANA or Windows time zone ID, such as Asia/Kolkata."
+          helperText={t("Use an IANA or Windows time zone ID, such as Asia/Kolkata.")}
           fullWidth
         />
         <FormControlLabel
           control={<Switch checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />}
-          label="Private family tree"
+          label={t("Private family tree")}
         />
         <Stack direction="row" spacing={1}>
           {isUpdating ? (
             <>
-              <Button variant="contained" color="success" onClick={updateFamily} fullWidth>Update Family</Button>
-              <Button variant="outlined" onClick={resetForm}>Cancel</Button>
+              <Button variant="contained" color="success" onClick={updateFamily} fullWidth>{t("Update Family")}</Button>
+              <Button variant="outlined" onClick={resetForm}>{t("Cancel")}</Button>
             </>
           ) : (
-            <Button variant="contained" onClick={createFamily} fullWidth>Create Family</Button>
+            <Button variant="contained" onClick={createFamily} fullWidth>{t("Create Family")}</Button>
           )}
         </Stack>
         {message && <Typography color={message.includes('Unable') ? 'error' : 'success'}>{message}</Typography>}

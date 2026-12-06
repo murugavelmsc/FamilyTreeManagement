@@ -1,12 +1,14 @@
 import { Alert, CircularProgress, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient, getApiErrorMessage } from '../services/apiClient';
 
 type PersonOption = { id: string; firstName: string; lastName: string };
 type Generation = { generation: number; persons: PersonOption[] };
 
 export default function GenerationManagementPage() {
+  const { t } = useLanguage();
   const [persons, setPersons] = useState<PersonOption[]>([]);
   const [personId, setPersonId] = useState('');
   const [direction, setDirection] = useState<'ancestors' | 'descendants'>('ancestors');
@@ -27,7 +29,7 @@ export default function GenerationManagementPage() {
   }, []);
 
   const load = async () => {
-    if (!personId) { setMessage('Select a person.'); return; }
+    if (!personId) { setMessage(t("Select a person.")); return; }
     setIsLoadingGenerations(true);
     try {
       const endpoint = direction === 'ancestors'
@@ -43,15 +45,15 @@ export default function GenerationManagementPage() {
   useEffect(() => { if (personId) void load(); }, [personId, direction]);
 
   return (
-    <PageCard title="Generation Management">
+    <PageCard title={t("Generation Management")}>
       <Stack spacing={3}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-          <TextField select label="Person" value={personId} onChange={(event) => setPersonId(event.target.value)} fullWidth disabled={isLoadingPersons}>
+          <TextField select label={t("Person")} value={personId} onChange={(event) => setPersonId(event.target.value)} fullWidth disabled={isLoadingPersons}>
             {persons.map((person) => <MenuItem key={person.id} value={person.id}>{person.firstName} {person.lastName}</MenuItem>)}
           </TextField>
-          <TextField select label="Direction" value={direction} onChange={(event) => setDirection(event.target.value as 'ancestors' | 'descendants')} sx={{ minWidth: 180 }}>
-            <MenuItem value="ancestors">Ancestors</MenuItem>
-            <MenuItem value="descendants">Descendants</MenuItem>
+          <TextField select label={t("Direction")} value={direction} onChange={(event) => setDirection(event.target.value as 'ancestors' | 'descendants')} sx={{ minWidth: 180 }}>
+            <MenuItem value="ancestors">{t("Ancestors")}</MenuItem>
+            <MenuItem value="descendants">{t("Descendants")}</MenuItem>
           </TextField>
         </Stack>
         {message && <Alert severity="error">{message}</Alert>}

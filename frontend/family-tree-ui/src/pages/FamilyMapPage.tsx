@@ -4,6 +4,7 @@ import { MapContainer, Marker, Popup, TileLayer, Polyline, useMap } from 'react-
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient } from '../services/apiClient';
 
 type FamilyOption = { id: string; familyName: string };
@@ -48,6 +49,7 @@ function createMarkerIcon(locationType?: string) {
 }
 
 export default function FamilyMapPage() {
+  const { t } = useLanguage();
   const [families, setFamilies] = useState<FamilyOption[]>([]);
   const [family, setFamily] = useState<FamilyOption | null>(null);
   const [locations, setLocations] = useState<LocationItem[]>([]);
@@ -57,12 +59,12 @@ export default function FamilyMapPage() {
   useEffect(() => {
     apiClient.get<FamilyOption[]>('/Families', { params: { pageNumber: 1, pageSize: 500 } })
       .then((response) => setFamilies(response.data ?? []))
-      .catch(() => setMessage('Unable to load your families.'));
+      .catch(() => setMessage(t("Unable to load your families.")));
   }, []);
 
   const loadMap = async () => {
     if (!family) {
-      setMessage('Choose a family to view its locations.');
+      setMessage(t("Choose a family to view its locations."));
       return;
     }
     setIsLoading(true);
@@ -71,7 +73,7 @@ export default function FamilyMapPage() {
       const response = await apiClient.get<LocationItem[]>(`/Locations/family/${family.id}/migration-map`);
       setLocations((response.data ?? []).filter((location) => location.latitude != null && location.longitude != null));
     } catch {
-      setMessage('Unable to load family locations. Please try again.');
+      setMessage(t("Unable to load family locations. Please try again."));
     } finally {
       setIsLoading(false);
     }
@@ -84,7 +86,7 @@ export default function FamilyMapPage() {
   const center = positions[0] || [20, 0];
 
   return (
-    <PageCard title="Family Map">
+    <PageCard title={t("Family Map")}>
       <Stack spacing={2.5}>
         <Box>
           <Typography variant="body2" color="text.secondary">
@@ -99,7 +101,7 @@ export default function FamilyMapPage() {
             getOptionLabel={(option) => option.familyName}
             isOptionEqualToValue={(option, value) => option.id === value.id}
             fullWidth
-            renderInput={(params) => <TextField {...params} label="Select family" placeholder="Search family names" />}
+            renderInput={(params) => <TextField {...params} label={t("Select family")} placeholder={t("Search family names")} />}
           />
           <Button variant="contained" onClick={() => void loadMap()} disabled={!family || isLoading} sx={{ minWidth: 132, minHeight: 42 }}>
             {isLoading ? 'Loading…' : 'Load map'}
@@ -130,7 +132,7 @@ export default function FamilyMapPage() {
         </Box>
         {locations.length > 0 ? (
           <Stack spacing={1}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Mapped places</Typography>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{t("Mapped places")}</Typography>
             {locations.map((location) => (
               <Paper key={location.id} variant="outlined" sx={{ p: 1.5, borderRadius: 2, display: 'flex', alignItems: { sm: 'center' }, flexDirection: { xs: 'column', sm: 'row' }, gap: 1.25 }}>
                 <Chip size="small" label={(location.locationType || 'Location').replace(/([A-Z])/g, ' $1').trim()} />

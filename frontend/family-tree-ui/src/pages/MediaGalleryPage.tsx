@@ -1,6 +1,7 @@
 import { Alert, Autocomplete, Box, Button, Card, CardContent, Chip, Divider, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient } from '../services/apiClient';
 
 type FamilyOption = { id: string; familyName: string };
@@ -20,6 +21,7 @@ const mediaTypes = [
 const personName = (person: PersonOption) => person.displayName || [person.firstName, person.middleName, person.lastName].filter(Boolean).join(' ');
 
 export default function MediaGalleryPage() {
+  const { t } = useLanguage();
   const [families, setFamilies] = useState<FamilyOption[]>([]);
   const [family, setFamily] = useState<FamilyOption | null>(null);
   const [persons, setPersons] = useState<PersonOption[]>([]);
@@ -35,7 +37,7 @@ export default function MediaGalleryPage() {
   useEffect(() => {
     apiClient.get<FamilyOption[]>('/Families', { params: { pageNumber: 1, pageSize: 500 } })
       .then((response) => setFamilies(response.data ?? []))
-      .catch(() => setMessage('Unable to load families.'));
+      .catch(() => setMessage(t("Unable to load families.")));
   }, []);
 
   useEffect(() => {
@@ -45,12 +47,12 @@ export default function MediaGalleryPage() {
     if (!family) return;
     apiClient.get<PersonOption[]>(`/Persons/family/${family.id}`)
       .then((response) => setPersons(response.data ?? []))
-      .catch(() => setMessage('Unable to load family members.'));
+      .catch(() => setMessage(t("Unable to load family members.")));
   }, [family?.id]);
 
   const loadMedia = async () => {
     if (!family) {
-      setMessage('Choose a family before opening the gallery.');
+      setMessage(t("Choose a family before opening the gallery."));
       return;
     }
     setIsLoading(true);
@@ -59,7 +61,7 @@ export default function MediaGalleryPage() {
       setItems(response.data ?? []);
       setMessage('');
     } catch {
-      setMessage('Unable to load media.');
+      setMessage(t("Unable to load media."));
     } finally {
       setIsLoading(false);
     }
@@ -67,7 +69,7 @@ export default function MediaGalleryPage() {
 
   const uploadMedia = async () => {
     if (!family || !file) {
-      setMessage('Choose a family and a file before uploading.');
+      setMessage(t("Choose a family and a file before uploading."));
       return;
     }
     const formData = new FormData();
@@ -83,16 +85,16 @@ export default function MediaGalleryPage() {
       setFile(null);
       setDescription('');
       await loadMedia();
-      setMessage('Media uploaded successfully.');
+      setMessage(t("Media uploaded successfully."));
     } catch {
-      setMessage('Unable to upload media.');
+      setMessage(t("Unable to upload media."));
     } finally {
       setIsUploading(false);
     }
   };
 
   return (
-    <PageCard title="Photos & Media">
+    <PageCard title={t("Photos & Media")}>
       <Stack spacing={3}>
         <Typography variant="body2" color="text.secondary">
           Keep family photographs, recordings and important scanned documents together in one archive.
@@ -104,7 +106,7 @@ export default function MediaGalleryPage() {
             onChange={(_, value) => { setFamily(value); setMessage(''); }}
             getOptionLabel={(option) => option.familyName}
             isOptionEqualToValue={(option, value) => option.id === value.id}
-            renderInput={(params) => <TextField {...params} label="Family" placeholder="Search family names" />}
+            renderInput={(params) => <TextField {...params} label={t("Family")} placeholder={t("Search family names")} />}
           />
           <Autocomplete
             options={persons}
@@ -113,21 +115,21 @@ export default function MediaGalleryPage() {
             getOptionLabel={personName}
             isOptionEqualToValue={(option, value) => option.id === value.id}
             disabled={!family}
-            renderInput={(params) => <TextField {...params} label="Person (optional)" placeholder="Attach to a family member" />}
+            renderInput={(params) => <TextField {...params} label={t("Person (optional)")} placeholder={t("Attach to a family member")} />}
           />
         </Box>
         <Divider />
-        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Add to the archive</Typography>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{t("Add to the archive")}</Typography>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-          <TextField select label="Media type" value={mediaType} onChange={(event) => setMediaType(Number(event.target.value))} fullWidth>
-            {mediaTypes.map((type, index) => <MenuItem key={type} value={index + 1}>{type}</MenuItem>)}
+          <TextField select label={t("Media type")} value={mediaType} onChange={(event) => setMediaType(Number(event.target.value))} fullWidth>
+            {mediaTypes.map((type, index) => <MenuItem key={type} value={index + 1}>{t(type)}</MenuItem>)}
           </TextField>
           <Button variant="outlined" component="label" sx={{ minHeight: 42, justifyContent: 'flex-start', px: 1.5, overflow: 'hidden' }}>
             <Box sx={{ minWidth: 0, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>{file?.name || 'Choose a file'}</Box>
             <input type="file" hidden accept="image/*,video/*,audio/*,.pdf" onChange={(event) => setFile(event.target.files?.[0] || null)} />
           </Button>
         </Box>
-        <TextField label="Description (optional)" value={description} onChange={(event) => setDescription(event.target.value)} fullWidth multiline minRows={2} />
+        <TextField label={t("Description (optional)")} value={description} onChange={(event) => setDescription(event.target.value)} fullWidth multiline minRows={2} />
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
           <Button variant="contained" onClick={() => void uploadMedia()} disabled={!family || !file || isUploading}>
             {isUploading ? 'Uploading…' : 'Upload media'}
@@ -139,7 +141,7 @@ export default function MediaGalleryPage() {
         {message && <Alert severity={message.startsWith('Unable') ? 'error' : 'success'}>{message}</Alert>}
         <Divider />
         <Stack direction="row" justifyContent="space-between" alignItems="center">
-          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Family gallery</Typography>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{t("Family gallery")}</Typography>
           <Chip size="small" label={items.length} />
         </Stack>
         {items.length ? (
@@ -156,7 +158,7 @@ export default function MediaGalleryPage() {
                 <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
                   <Typography variant="body2" noWrap sx={{ fontWeight: 700 }} title={item.fileName}>{item.fileName}</Typography>
                   {item.description && <Typography variant="caption" color="text.secondary" display="block" noWrap>{item.description}</Typography>}
-                  <Button component="a" href={item.filePath} target="_blank" rel="noreferrer" size="small" sx={{ mt: 0.75, px: 0 }}>Open file</Button>
+                  <Button component="a" href={item.filePath} target="_blank" rel="noreferrer" size="small" sx={{ mt: 0.75, px: 0 }}>{t("Open file")}</Button>
                 </CardContent>
               </Card>
             ))}

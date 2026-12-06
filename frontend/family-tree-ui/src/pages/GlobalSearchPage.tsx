@@ -1,6 +1,7 @@
 import { Button, Chip, Divider, Stack, TextField, Typography } from '@mui/material';
 import { useState } from 'react';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient } from '../services/apiClient';
 
 type SearchResult = {
@@ -17,6 +18,7 @@ type SearchResult = {
 };
 
 export default function GlobalSearchPage() {
+  const { t } = useLanguage();
   const [searchTerm, setSearchTerm] = useState('');
   const [familyId, setFamilyId] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
@@ -39,22 +41,22 @@ export default function GlobalSearchPage() {
       setResults(response.data);
       setMessage(response.data.length ? '' : 'No matching family members found.');
     } catch {
-      setMessage('Unable to complete the family search.');
+      setMessage(t("Unable to complete the family search."));
     }
   };
 
   return (
-    <PageCard title="Family Search">
+    <PageCard title={t("Family Search")}>
       <Stack spacing={2}>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-          <TextField label="Search name, location, occupation, event" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} fullWidth />
-          <Button variant="contained" onClick={search}>Search</Button>
+          <TextField label={t("Search name, location, occupation, event")} value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} fullWidth />
+          <Button variant="contained" onClick={search}>{t("Search")}</Button>
         </Stack>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-          <TextField label="Family ID" value={familyId} onChange={(event) => setFamilyId(event.target.value)} fullWidth />
-          <TextField type="date" label="Date of birth" value={dateOfBirth} onChange={(event) => setDateOfBirth(event.target.value)} InputLabelProps={{ shrink: true }} fullWidth />
-          <TextField label="Relationship type ID" type="number" value={relationshipType} onChange={(event) => setRelationshipType(event.target.value)} fullWidth />
-          <TextField label="Generation" type="number" value={generation} onChange={(event) => setGeneration(event.target.value)} fullWidth />
+          <TextField label={t("Family ID")} value={familyId} onChange={(event) => setFamilyId(event.target.value)} fullWidth />
+          <TextField type="date" label={t("Date of birth")} value={dateOfBirth} onChange={(event) => setDateOfBirth(event.target.value)} InputLabelProps={{ shrink: true }} fullWidth />
+          <TextField label={t("Relationship type ID")} type="number" value={relationshipType} onChange={(event) => setRelationshipType(event.target.value)} fullWidth />
+          <TextField label={t("Generation")} type="number" value={generation} onChange={(event) => setGeneration(event.target.value)} fullWidth />
         </Stack>
         {message && <Typography color={message.startsWith('Unable') ? 'error' : 'text.secondary'}>{message}</Typography>}
         <Stack spacing={2}>

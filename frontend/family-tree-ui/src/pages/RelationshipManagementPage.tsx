@@ -2,6 +2,7 @@ import { Autocomplete, Button, MenuItem, Stack, TextField, Typography } from '@m
 import { type SyntheticEvent, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient, getApiErrorMessage } from '../services/apiClient';
 
 type RelationshipTypeOption = {
@@ -29,6 +30,7 @@ type RelationshipOption = {
 };
 
 export default function RelationshipManagementPage() {
+  const { t } = useLanguage();
   const [searchParams] = useSearchParams();
   const requestedPersonId = searchParams.get('personId');
   const [persons, setPersons] = useState<PersonOption[]>([]);
@@ -71,7 +73,7 @@ export default function RelationshipManagementPage() {
         });
         setPersons(response.data);
       } catch {
-        setMessage('Unable to load persons. Please refresh and try again.');
+        setMessage(t("Unable to load persons. Please refresh and try again."));
       }
     };
 
@@ -190,7 +192,7 @@ export default function RelationshipManagementPage() {
 
   const queueRelationshipForApproval = () => {
     if (!person || !relatedPerson) {
-      setMessage('Please select both person and related person before approving.');
+      setMessage(t("Please select both person and related person before approving."));
       return;
     }
 
@@ -206,7 +208,7 @@ export default function RelationshipManagementPage() {
     };
 
     setPendingRelationships((current) => [...current, nextItem]);
-    setMessage('Relationship added to approval queue.');
+    setMessage(t("Relationship added to approval queue."));
     resetForm();
   };
 
@@ -223,7 +225,7 @@ export default function RelationshipManagementPage() {
       });
 
       setPendingRelationships((current) => current.filter((entry) => entry.id !== item.id));
-      setMessage('Relationship approved and saved to the database.');
+      setMessage(t("Relationship approved and saved to the database."));
       if (person) {
         await loadRelationships(person.id);
       }
@@ -238,7 +240,7 @@ export default function RelationshipManagementPage() {
 
   const cancelPendingRelationship = (itemId: string) => {
     setPendingRelationships((current) => current.filter((entry) => entry.id !== itemId));
-    setMessage('Relationship request cancelled.');
+    setMessage(t("Relationship request cancelled."));
   };
 
   const normalizeText = (value: string) => value.trim().toLowerCase();
@@ -310,7 +312,7 @@ export default function RelationshipManagementPage() {
 
   const findRelationshipPath = async () => {
     if (!person || !relatedPerson) {
-      setMessage('Please select both person and related person before finding a relationship.');
+      setMessage(t("Please select both person and related person before finding a relationship."));
       setRelationshipPath([]);
       setRelationshipSummary('');
       return;
@@ -389,7 +391,7 @@ export default function RelationshipManagementPage() {
     } catch {
       setRelationshipPath([]);
       setRelationshipSummary('');
-      setMessage('Unable to calculate the relationship path for the selected people.');
+      setMessage(t("Unable to calculate the relationship path for the selected people."));
     }
   };
 
@@ -412,7 +414,7 @@ export default function RelationshipManagementPage() {
 
   const loadAutoRelationshipSuggestions = async () => {
     if (!person) {
-      setMessage('Please select a person before loading auto relationship suggestions.');
+      setMessage(t("Please select a person before loading auto relationship suggestions."));
       return;
     }
 
@@ -647,14 +649,14 @@ export default function RelationshipManagementPage() {
       setAutoSuggestions(suggestions);
 
       if (suggestions.length === 0) {
-        setMessage('No tree-aware relationship suggestions were found for the selected person.');
+        setMessage(t("No tree-aware relationship suggestions were found for the selected person."));
         return;
       }
 
       setMessage(`Found ${suggestions.length} tree-aware relationship suggestion(s) for approval.`);
     } catch {
       setAutoSuggestions([]);
-      setMessage('Unable to load tree-aware relationship suggestions from the current family tree.');
+      setMessage(t("Unable to load tree-aware relationship suggestions from the current family tree."));
     }
   };
 
@@ -689,7 +691,7 @@ export default function RelationshipManagementPage() {
 
   const addRelationship = async () => {
     if (!person || !relatedPerson) {
-      setMessage('Please select both person and related person.');
+      setMessage(t("Please select both person and related person."));
       return;
     }
 
@@ -701,7 +703,7 @@ export default function RelationshipManagementPage() {
         startDate: startDate ? new Date(startDate).toISOString() : null,
         endDate: endDate ? new Date(endDate).toISOString() : null
       });
-      setMessage('Relationship created successfully.');
+      setMessage(t("Relationship created successfully."));
       await loadRelationships(person.id);
       resetForm();
     } catch (error: any) {
@@ -711,7 +713,7 @@ export default function RelationshipManagementPage() {
 
   const confirmRelationship = async () => {
     if (!person || !relatedPerson) {
-      setMessage('Please select both person and related person before confirming.');
+      setMessage(t("Please select both person and related person before confirming."));
       return;
     }
 
@@ -726,7 +728,7 @@ export default function RelationshipManagementPage() {
         }]
       });
 
-      setMessage('Relationship confirmed and saved successfully.');
+      setMessage(t("Relationship confirmed and saved successfully."));
       await loadRelationships(person.id);
       resetForm();
     } catch (error: any) {
@@ -743,7 +745,7 @@ export default function RelationshipManagementPage() {
         startDate: startDate ? new Date(startDate).toISOString() : null,
         endDate: endDate ? new Date(endDate).toISOString() : null
       });
-      setMessage('Relationship updated successfully.');
+      setMessage(t("Relationship updated successfully."));
       await loadRelationships(person.id);
       resetForm();
     } catch (error: any) {
@@ -757,7 +759,7 @@ export default function RelationshipManagementPage() {
   };
 
   return (
-    <PageCard title="Relationship Management">
+    <PageCard title={t("Relationship Management")}>
       <Stack spacing={2}>
         <Typography variant="h6">{isUpdating ? 'Update Relationship' : 'Create New Relationship'}</Typography>
         <Typography color="text.secondary">
@@ -769,7 +771,7 @@ export default function RelationshipManagementPage() {
           onChange={handleSelectPerson}
           getOptionLabel={(option) => `${option.firstName} ${option.lastName}`.trim()}
           isOptionEqualToValue={(option, value) => option.id === value.id}
-          renderInput={(params) => <TextField {...params} label="Person Name" fullWidth />}
+          renderInput={(params) => <TextField {...params} label={t("Person Name")} fullWidth />}
         />
 
         {person && !isUpdating && relationships.length > 0 && (
@@ -783,7 +785,7 @@ export default function RelationshipManagementPage() {
               return `${label} - ${relatedName}`;
             }}
             isOptionEqualToValue={(option, value) => option.id === value.id || (`${option.personId}|${option.relatedPersonId}|${option.relationshipType}` === `${value.personId}|${value.relatedPersonId}|${value.relationshipType}`)}
-            renderInput={(params) => <TextField {...params} label="Select Relationship to Update" fullWidth />}
+            renderInput={(params) => <TextField {...params} label={t("Select Relationship to Update")} fullWidth />}
           />
         )}
 
@@ -793,11 +795,11 @@ export default function RelationshipManagementPage() {
           onChange={(_, value) => setRelatedPerson(value)}
           getOptionLabel={(option) => `${option.firstName} ${option.lastName}`.trim()}
           isOptionEqualToValue={(option, value) => option.id === value.id}
-          renderInput={(params) => <TextField {...params} label="Related Person Name" fullWidth />}
+          renderInput={(params) => <TextField {...params} label={t("Related Person Name")} fullWidth />}
         />
         <TextField
           select
-          label="Relationship Type"
+          label={t("Relationship Type")}
           value={relationshipType}
           onChange={(e) => setRelationshipType(Number(e.target.value))}
           fullWidth
@@ -808,7 +810,7 @@ export default function RelationshipManagementPage() {
         </TextField>
         <TextField
           type="date"
-          label="Start Date (e.g., Wedding Date)"
+          label={t("Start Date (e.g., Wedding Date)")}
           value={startDate}
           onChange={(e) => setStartDate(e.target.value)}
           fullWidth
@@ -816,7 +818,7 @@ export default function RelationshipManagementPage() {
         />
         <TextField
           type="date"
-          label="End Date (e.g., Divorce/Separation Date)"
+          label={t("End Date (e.g., Divorce/Separation Date)")}
           value={endDate}
           onChange={(e) => setEndDate(e.target.value)}
           fullWidth
@@ -826,23 +828,23 @@ export default function RelationshipManagementPage() {
         <Stack direction="row" spacing={1}>
           {isUpdating ? (
             <>
-              <Button variant="contained" color="success" onClick={updateRelationship} fullWidth>Update Relationship</Button>
-              <Button variant="outlined" onClick={resetForm}>Cancel</Button>
+              <Button variant="contained" color="success" onClick={updateRelationship} fullWidth>{t("Update Relationship")}</Button>
+              <Button variant="outlined" onClick={resetForm}>{t("Cancel")}</Button>
             </>
           ) : (
             <>
-              <Button variant="contained" onClick={addRelationship} fullWidth>Add Relationship</Button>
-              <Button variant="outlined" color="success" onClick={confirmRelationship} fullWidth>Confirm Relationship</Button>
-              <Button variant="outlined" onClick={queueRelationshipForApproval} fullWidth>Add to Approval Queue</Button>
-              <Button variant="outlined" onClick={loadAutoRelationshipSuggestions} fullWidth>Auto Relationship Suggestions</Button>
-              <Button variant="contained" color="secondary" onClick={() => void findRelationshipPath()} fullWidth>Find Relationship</Button>
+              <Button variant="contained" onClick={addRelationship} fullWidth>{t("Add Relationship")}</Button>
+              <Button variant="outlined" color="success" onClick={confirmRelationship} fullWidth>{t("Confirm Relationship")}</Button>
+              <Button variant="outlined" onClick={queueRelationshipForApproval} fullWidth>{t("Add to Approval Queue")}</Button>
+              <Button variant="outlined" onClick={loadAutoRelationshipSuggestions} fullWidth>{t("Auto Relationship Suggestions")}</Button>
+              <Button variant="contained" color="secondary" onClick={() => void findRelationshipPath()} fullWidth>{t("Find Relationship")}</Button>
             </>
           )}
         </Stack>
 
         {relationshipPath.length > 0 && (
           <Stack spacing={1} sx={{ mt: 2, border: '1px solid rgba(0,0,0,0.12)', borderRadius: 1, p: 2, background: 'linear-gradient(180deg, #f8fafc 0%, #ffffff 100%)' }}>
-            <Typography variant="subtitle2">Relationship Path</Typography>
+            <Typography variant="subtitle2">{t("Relationship Path")}</Typography>
             <Stack spacing={0.5} alignItems="center">
               {relationshipPath.map((step, index) => (
                 <Stack key={`${step.id}-${index}`} spacing={0.25} alignItems="center">
@@ -866,7 +868,7 @@ export default function RelationshipManagementPage() {
 
         {autoSuggestions.length > 0 && (
           <Stack spacing={1} sx={{ mt: 2, border: '1px solid rgba(0,0,0,0.12)', borderRadius: 1, p: 2 }}>
-            <Typography variant="subtitle2">Auto Relationship Suggestions</Typography>
+            <Typography variant="subtitle2">{t("Auto Relationship Suggestions")}</Typography>
             {autoSuggestions.map((suggestion) => (
               <Stack key={suggestion.id} direction="row" spacing={1} alignItems="center" justifyContent="space-between">
                 <Stack>
@@ -875,7 +877,7 @@ export default function RelationshipManagementPage() {
                   </Typography>
                   <Typography variant="caption" color="text.secondary">{suggestion.matchReason}</Typography>
                 </Stack>
-                <Button size="small" variant="contained" color="success" onClick={() => addAutoSuggestionToApproval(suggestion)}>Add to Approval</Button>
+                <Button size="small" variant="contained" color="success" onClick={() => addAutoSuggestionToApproval(suggestion)}>{t("Add to Approval")}</Button>
               </Stack>
             ))}
           </Stack>
@@ -883,7 +885,7 @@ export default function RelationshipManagementPage() {
 
         {pendingRelationships.length > 0 && (
           <Stack spacing={1} sx={{ mt: 2, border: '1px solid rgba(0,0,0,0.12)', borderRadius: 1, p: 2 }}>
-            <Typography variant="subtitle2">Pending relationship approvals</Typography>
+            <Typography variant="subtitle2">{t("Pending relationship approvals")}</Typography>
             {pendingRelationships.map((item) => (
               <Stack key={item.id} spacing={0.5} sx={{ border: '1px solid rgba(0,0,0,0.08)', borderRadius: 1, p: 1 }}>
                 <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
@@ -891,8 +893,8 @@ export default function RelationshipManagementPage() {
                     {getRelationshipDisplayLabel(item.relationshipType, item.matchReason)}: {item.relatedPersonName}
                   </Typography>
                   <Stack direction="row" spacing={1}>
-                    <Button size="small" variant="contained" color="success" onClick={() => void approvePendingRelationship(item)}>Approve</Button>
-                    <Button size="small" variant="outlined" color="error" onClick={() => cancelPendingRelationship(item.id)}>Cancel</Button>
+                    <Button size="small" variant="contained" color="success" onClick={() => void approvePendingRelationship(item)}>{t("Approve")}</Button>
+                    <Button size="small" variant="outlined" color="error" onClick={() => cancelPendingRelationship(item.id)}>{t("Cancel")}</Button>
                   </Stack>
                 </Stack>
                 {item.matchReason && (

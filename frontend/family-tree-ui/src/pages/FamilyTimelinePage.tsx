@@ -2,6 +2,7 @@ import { Autocomplete, Box, Button, Chip, Stack, TextField, Typography } from '@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient } from '../services/apiClient';
 
 type FamilyOption = {
@@ -23,6 +24,8 @@ type FamilyEvent = {
 const eventTypes = ['', 'Birth', 'Marriage', 'Divorce', 'Death', 'Graduation', 'Migration', 'Employment', 'Military Service', 'Anniversary', 'Family Reunion', 'Other'];
 
 export default function FamilyTimelinePage() {
+  const { t, language } = useLanguage();
+  const locale = language === 'ta' ? 'ta-IN' : language === 'hi' ? 'hi-IN' : 'en-GB';
   const [searchParams] = useSearchParams();
   const requestedFamilyId = searchParams.get('familyId');
   const requestedPersonId = searchParams.get('personId');
@@ -37,7 +40,7 @@ export default function FamilyTimelinePage() {
         const response = await apiClient.get<FamilyOption[]>('/Families', { params: { pageNumber: 1, pageSize: 500 } });
         setFamilies(response.data);
       } catch {
-        setMessage('Unable to load families.');
+        setMessage(t("Unable to load families."));
       }
     };
     void loadFamilies();
@@ -45,7 +48,7 @@ export default function FamilyTimelinePage() {
 
   const loadTimeline = async () => {
     if (!selectedFamily) {
-      setMessage('Select a family to view its timeline.');
+      setMessage(t("Select a family to view its timeline."));
       return;
     }
 
@@ -58,7 +61,7 @@ export default function FamilyTimelinePage() {
       setEvents([...response.data].sort((left, right) => new Date(left.eventDate).getTime() - new Date(right.eventDate).getTime()));
       setMessage('');
     } catch {
-      setMessage('Unable to load the family timeline.');
+      setMessage(t("Unable to load the family timeline."));
     }
   };
 
@@ -73,7 +76,7 @@ export default function FamilyTimelinePage() {
   }, [selectedFamily, requestedPersonId]);
 
   return (
-    <PageCard title="Family Timeline">
+    <PageCard title={t("Family Timeline")}>
       <Stack spacing={3}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
           <Autocomplete
@@ -85,10 +88,10 @@ export default function FamilyTimelinePage() {
             }}
             getOptionLabel={(family) => family.familyName}
             isOptionEqualToValue={(option, value) => option.id === value.id}
-            renderInput={(params) => <TextField {...params} label="Family Name" />}
+            renderInput={(params) => <TextField {...params} label={t("Family Name")} />}
             fullWidth
           />
-          <Button variant="contained" onClick={loadTimeline}>Load Timeline</Button>
+          <Button variant="contained" onClick={loadTimeline}>{t("Load Timeline")}</Button>
         </Stack>
         {message && <Typography color="error">{message}</Typography>}
         {events.length > 0 && (
@@ -101,8 +104,8 @@ export default function FamilyTimelinePage() {
                   <Box sx={{ flex: 1, borderBottom: '1px solid', borderColor: 'divider', pb: 2 }}>
                     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
                       <Typography variant="h6" component="span">{date.getFullYear()}</Typography>
-                      <Chip size="small" label={eventTypes[event.eventType] || 'Event'} />
-                      <Typography variant="body2" color="text.secondary">{date.toLocaleDateString()}</Typography>
+                      <Chip size="small" label={t(eventTypes[event.eventType] || 'Event')} />
+                      <Typography variant="body2" color="text.secondary">{date.toLocaleDateString(locale)}</Typography>
                     </Stack>
                     <Typography variant="body1" sx={{ mt: 0.5 }}>
                       {event.personName ? `${event.personName} ` : ''}{event.title}
@@ -115,7 +118,7 @@ export default function FamilyTimelinePage() {
             })}
           </Stack>
         )}
-        {!message && selectedFamily && events.length === 0 && <Typography color="text.secondary">No events recorded for this family.</Typography>}
+        {!message && selectedFamily && events.length === 0 && <Typography color="text.secondary">{t("No events recorded for this family.")}</Typography>}
       </Stack>
     </PageCard>
   );

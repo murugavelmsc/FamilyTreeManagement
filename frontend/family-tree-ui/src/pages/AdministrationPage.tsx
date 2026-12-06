@@ -1,6 +1,7 @@
 import { Box, Button, Chip, MenuItem, Stack, Switch, Tab, Tabs, TextField, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient, getApiErrorMessage } from '../services/apiClient';
 
 type User = { id: string; email: string; firstName: string; lastName: string; isActive: boolean; roles: string[] };
@@ -8,6 +9,7 @@ type Role = { id: string; name: string; description?: string };
 type RelationshipType = { relationshipTypeId: number; name: string; description?: string; isDirectional: boolean };
 
 export default function AdministrationPage() {
+  const { t } = useLanguage();
   const [tab, setTab] = useState(0);
   const [users, setUsers] = useState<User[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
@@ -63,14 +65,14 @@ export default function AdministrationPage() {
   };
 
   return (
-    <PageCard title="Administration">
+    <PageCard title={t("Administration")}>
       <Tabs value={tab} onChange={(_, value) => setTab(value)} variant="scrollable" scrollButtons="auto" sx={{ mb: 3 }}>
-        <Tab label="Users" />
-        <Tab label="Roles" />
-        <Tab label="Permissions" />
-        <Tab label="Relationship Types" />
-        <Tab label="Event Types" />
-        <Tab label="Settings" />
+        <Tab label={t("Users")} />
+        <Tab label={t("Roles")} />
+        <Tab label={t("Permissions")} />
+        <Tab label={t("Relationship Types")} />
+        <Tab label={t("Event Types")} />
+        <Tab label={t("Settings")} />
       </Tabs>
       {message && <Typography color="error" sx={{ mb: 2 }}>{message}</Typography>}
 
@@ -88,11 +90,11 @@ export default function AdministrationPage() {
                   }} />)}
                 </Stack>
               </Box>
-              <TextField select size="small" label="Assign role" value="" sx={{ minWidth: 180 }} onChange={(event) => void addRole(user.id, event.target.value)}>
+              <TextField select size="small" label={t("Assign role")} value="" sx={{ minWidth: 180 }} onChange={(event) => void addRole(user.id, event.target.value)}>
                 {roles.map((role) => <MenuItem key={role.id} value={role.id}>{role.name}</MenuItem>)}
               </TextField>
               <Stack direction="row" alignItems="center" spacing={1}>
-                <Typography variant="body2">Active</Typography>
+                <Typography variant="body2">{t("Active")}</Typography>
                 <Switch checked={user.isActive} onChange={() => void setActive(user)} />
               </Stack>
             </Stack>
@@ -105,8 +107,8 @@ export default function AdministrationPage() {
       {tab === 3 && (
         <Stack spacing={2}>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-            <TextField label="Relationship type" value={newRelationshipType} onChange={(event) => setNewRelationshipType(event.target.value)} fullWidth />
-            <Button variant="contained" onClick={() => void createRelationshipType()}>Add</Button>
+            <TextField label={t("Relationship type")} value={newRelationshipType} onChange={(event) => setNewRelationshipType(event.target.value)} fullWidth />
+            <Button variant="contained" onClick={() => void createRelationshipType()}>{t("Add")}</Button>
           </Stack>
           {relationshipTypes.map((type) => <Chip key={type.relationshipTypeId} label={`${type.name}${type.isDirectional ? ' (directional)' : ''}`} sx={{ mr: 1, mb: 1 }} />)}
         </Stack>
@@ -115,14 +117,14 @@ export default function AdministrationPage() {
       {tab === 5 && (
         <Stack spacing={2}>
           <Stack direction="row" alignItems="center" spacing={2}>
-            <Typography sx={{ flex: 1 }}>Compact navigation mode</Typography>
+            <Typography sx={{ flex: 1 }}>{t("Compact navigation mode")}</Typography>
             <Switch checked={compactMode} onChange={(event) => {
               setCompactMode(event.target.checked);
               localStorage.setItem('family-tree-compact', String(event.target.checked));
               window.dispatchEvent(new Event('family-tree-settings-changed'));
             }} />
           </Stack>
-          <Typography variant="body2" color="text.secondary">Settings are stored locally in this browser.</Typography>
+          <Typography variant="body2" color="text.secondary">{t("Settings are stored locally in this browser.")}</Typography>
         </Stack>
       )}
     </PageCard>

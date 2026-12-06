@@ -321,6 +321,7 @@ public class FamilyTreeDbContext : DbContext
             entity.Property(e => e.PushNotificationsEnabled).HasDefaultValue(true);
             entity.Property(e => e.BirthdayRemindersEnabled).HasDefaultValue(true);
             entity.Property(e => e.AnniversaryRemindersEnabled).HasDefaultValue(true);
+            entity.Property(e => e.PreferredLanguage).IsRequired().HasMaxLength(5).HasDefaultValue("en");
             entity.Property(e => e.EmailVerificationTokenHash).HasMaxLength(64);
             entity.Property(e => e.PasswordResetTokenHash).HasMaxLength(64);
             entity.HasIndex(e => e.EmailVerificationTokenHash).IsUnique().HasFilter("[EmailVerificationTokenHash] IS NOT NULL");

@@ -1,6 +1,7 @@
 import { Autocomplete, Box, Button, Divider, Stack, TextField, Typography } from '@mui/material';
 import { useEffect, useMemo, useState } from 'react';
 import PageCard from '../components/PageCard';
+import { useLanguage } from '../i18n';
 import { apiClient } from '../services/apiClient';
 
 type Family = { id: string; familyName: string };
@@ -13,6 +14,8 @@ const eventNames = ['', 'Birth', 'Marriage', 'Divorce', 'Death', 'Graduation', '
 const personName = (person: Person) => person.displayName || [person.firstName, person.middleName, person.lastName].filter(Boolean).join(' ');
 
 export default function FamilyCalendarPage() {
+  const { t, language } = useLanguage();
+  const locale = language === 'ta' ? 'ta-IN' : language === 'hi' ? 'hi-IN' : 'en-GB';
   const [families, setFamilies] = useState<Family[]>([]);
   const [family, setFamily] = useState<Family | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
@@ -26,7 +29,7 @@ export default function FamilyCalendarPage() {
       try {
         const response = await apiClient.get<Family[]>('/Families', { params: { pageNumber: 1, pageSize: 500 } });
         setFamilies(response.data);
-      } catch { setMessage('Unable to load families.'); }
+      } catch { setMessage(t("Unable to load families.")); }
     };
     void loadFamilies();
   }, []);
@@ -47,7 +50,7 @@ export default function FamilyCalendarPage() {
       setMarriages(marriagesResponse.data);
       setEvents(eventsResponse.data);
       setMessage('');
-    } catch { setMessage('Unable to load this family calendar.'); }
+    } catch { setMessage(t("Unable to load this family calendar.")); }
   };
 
   const entries = useMemo<CalendarEntry[]>(() => {
@@ -73,23 +76,23 @@ export default function FamilyCalendarPage() {
     });
     events.forEach((event) => {
       const date = new Date(event.eventDate);
-      if (date.getMonth() === monthNumber && date.getFullYear() === year) result.push({ date, title: `${event.personName ? `${event.personName}: ` : ''}${event.title}`, kind: eventNames[event.eventType] || 'Family event' });
+      if (date.getMonth() === monthNumber && date.getFullYear() === year) result.push({ date, title: `${event.personName ? `${event.personName}: ` : ''}${event.title}`, kind: t(eventNames[event.eventType] || 'Family event') });
     });
     return result.sort((left, right) => left.date.getDate() - right.date.getDate() || left.title.localeCompare(right.title));
   }, [events, marriages, month, people]);
 
   return (
-    <PageCard title="Family Calendar">
+    <PageCard title={t("Family Calendar")}>
       <Stack spacing={3}>
-        <Autocomplete options={families} value={family} onChange={(_, value) => void loadCalendar(value)} getOptionLabel={(option) => option.familyName} isOptionEqualToValue={(option, value) => option.id === value.id} renderInput={(params) => <TextField {...params} label="Family" />} />
+        <Autocomplete options={families} value={family} onChange={(_, value) => void loadCalendar(value)} getOptionLabel={(option) => option.familyName} isOptionEqualToValue={(option, value) => option.id === value.id} renderInput={(params) => <TextField {...params} label={t("Family")} />} />
         <Stack direction="row" justifyContent="space-between" alignItems="center">
-          <Button onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>Previous</Button>
-          <Typography variant="h5">{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</Typography>
-          <Button onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>Next</Button>
+          <Button onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>{t("Previous")}</Button>
+          <Typography variant="h5">{month.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}</Typography>
+          <Button onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>{t("Next")}</Button>
         </Stack>
         <Divider />
-        {!family && <Typography color="text.secondary">Select a family to view birthdays, anniversaries, and events.</Typography>}
-        {family && entries.length === 0 && <Typography color="text.secondary">No family events recorded for this month.</Typography>}
+        {!family && <Typography color="text.secondary">{t("Select a family to view birthdays, anniversaries, and events.")}</Typography>}
+        {family && entries.length === 0 && <Typography color="text.secondary">{t("No family events recorded for this month.")}</Typography>}
         {entries.map((entry) => (
           <Stack key={`${entry.kind}-${entry.date.toISOString()}-${entry.title}`} direction="row" spacing={2} alignItems="baseline">
             <Typography variant="h6" sx={{ minWidth: 34 }}>{entry.date.getDate()}</Typography>
