@@ -27,11 +27,13 @@ public class ImportExportController : ControllerBase
 {
     private readonly FamilyTreeDbContext _dbContext;
     private readonly IFamilyAccessService _familyAccessService;
+    private readonly IBlobStorageService _blobStorage;
 
-    public ImportExportController(FamilyTreeDbContext dbContext, IFamilyAccessService familyAccessService)
+    public ImportExportController(FamilyTreeDbContext dbContext, IFamilyAccessService familyAccessService, IBlobStorageService blobStorage)
     {
         _dbContext = dbContext;
         _familyAccessService = familyAccessService;
+        _blobStorage = blobStorage;
     }
 
     [HttpGet("family/{familyId:guid}/backup")]
@@ -42,23 +44,38 @@ public class ImportExportController : ControllerBase
             .FirstOrDefaultAsync(item => item.Id == familyId, cancellationToken);
         if (family == null) return NotFound("Family was not found.");
 
-        var payload = JsonSerializer.SerializeToUtf8Bytes(await BuildExportModel(familyId, cancellationToken),
-            new JsonSerializerOptions { WriteIndented = true });
-        var manifest = new BackupManifest
-        {
-            FamilyId = familyId,
-            FamilyName = family.FamilyName,
-            CreatedAtUtc = DateTime.UtcNow,
-            SchemaVersion = 1,
-            PayloadSha256 = Convert.ToHexString(SHA256.HashData(payload))
-        };
+        var model = await BuildExportModel(familyId, cancellationToken);
         await using var output = new MemoryStream();
         using (var archive = new ZipArchive(output, ZipArchiveMode.Create, true))
         {
+            foreach (var document in model.Documents)
+            {
+                await using var source = await _blobStorage.DownloadAsync(document.FilePath, cancellationToken)
+                    ?? throw new InvalidDataException($"Document blob {document.Id} is missing; backup was not completed.");
+                document.Sha256 = await WriteArchiveEntry(archive, document.ArchivePath, source, cancellationToken);
+            }
+            foreach (var media in model.Media)
+            {
+                await using var source = await _blobStorage.DownloadAsync(media.FilePath, cancellationToken)
+                    ?? throw new InvalidDataException($"Media blob {media.Id} is missing; backup was not completed.");
+                media.Sha256 = await WriteArchiveEntry(archive, media.ArchivePath, source, cancellationToken);
+                if (!string.IsNullOrWhiteSpace(media.ThumbnailPath) && !string.IsNullOrWhiteSpace(media.ThumbnailArchivePath))
+                {
+                    await using var thumbnail = await _blobStorage.DownloadAsync(media.ThumbnailPath, cancellationToken)
+                        ?? throw new InvalidDataException($"Media thumbnail {media.Id} is missing; backup was not completed.");
+                    media.ThumbnailSha256 = await WriteArchiveEntry(archive, media.ThumbnailArchivePath, thumbnail, cancellationToken);
+                }
+            }
+            var payload = JsonSerializer.SerializeToUtf8Bytes(model, new JsonSerializerOptions { WriteIndented = true });
+            var manifest = new BackupManifest
+            {
+                FamilyId = familyId, FamilyName = family.FamilyName, CreatedAtUtc = DateTime.UtcNow,
+                SchemaVersion = 2, PayloadSha256 = Convert.ToHexString(SHA256.HashData(payload)),
+                AttachmentCount = model.Documents.Count + model.Media.Count + model.Media.Count(item => item.ThumbnailArchivePath != null)
+            };
             await WriteArchiveEntry(archive, "family.json", payload, cancellationToken);
             await WriteArchiveEntry(archive, "manifest.json",
-                JsonSerializer.SerializeToUtf8Bytes(manifest, new JsonSerializerOptions { WriteIndented = true }),
-                cancellationToken);
+                JsonSerializer.SerializeToUtf8Bytes(manifest, new JsonSerializerOptions { WriteIndented = true }), cancellationToken);
         }
 
         return File(output.ToArray(), "application/zip",
@@ -66,7 +83,7 @@ public class ImportExportController : ControllerBase
     }
 
     [HttpPost("family/{familyId:guid}/backup/verify")]
-    [RequestSizeLimit(25_000_000)]
+    [RequestSizeLimit(1_000_000_000)]
     public async Task<IActionResult> VerifyBackup(Guid familyId, IFormFile file, CancellationToken cancellationToken)
     {
         if (!await CanManageBackupAsync(familyId, cancellationToken)) return NotFound();
@@ -77,7 +94,7 @@ public class ImportExportController : ControllerBase
     }
 
     [HttpPost("family/{familyId:guid}/backup/restore")]
-    [RequestSizeLimit(25_000_000)]
+    [RequestSizeLimit(1_000_000_000)]
     public async Task<IActionResult> RestoreBackup(Guid familyId, IFormFile file, CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
@@ -89,12 +106,17 @@ public class ImportExportController : ControllerBase
         var verified = await ReadAndVerifyBackup(file, familyId, cancellationToken);
         if (verified.Error != null) return BadRequest(new { restored = false, error = verified.Error });
 
+        var model = JsonSerializer.Deserialize<ExportModel>(verified.Payload!, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
         await using var jsonStream = new MemoryStream(verified.Payload!);
         IFormFile jsonFile = new FormFile(jsonStream, 0, jsonStream.Length, "file", "family.json");
         var importResult = await Import(familyId, "json", jsonFile, cancellationToken);
-        if (importResult is not OkObjectResult)
+        if (importResult is not OkObjectResult ok)
             return importResult;
-        return Ok(new { restored = true, verification = "passed", import = (importResult as ObjectResult)?.Value });
+        var idMap = (Dictionary<string, Guid>)ok.Value!.GetType().GetProperty("personIdMap")!.GetValue(ok.Value)!;
+        await using var archiveStream = file.OpenReadStream();
+        using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Read, false);
+        var restored = await RestoreBackupAttachmentsAsync(familyId, model, idMap, archive, cancellationToken);
+        return Ok(new { restored = true, verification = "passed", import = ok.Value, attachments = restored });
     }
 
     private async Task<bool> CanManageBackupAsync(Guid familyId, CancellationToken cancellationToken)
@@ -136,7 +158,7 @@ public class ImportExportController : ControllerBase
             await using var manifestStream = manifestEntry.Open();
             var manifest = await JsonSerializer.DeserializeAsync<BackupManifest>(manifestStream,
                 new JsonSerializerOptions { PropertyNameCaseInsensitive = true }, cancellationToken);
-            if (manifest == null || manifest.SchemaVersion != 1 || manifest.FamilyId != expectedFamilyId)
+            if (manifest == null || manifest.SchemaVersion is not (1 or 2) || manifest.FamilyId != expectedFamilyId)
                 return (null, null, "The backup family or schema version does not match.");
 
             var actualHash = Convert.ToHexString(SHA256.HashData(payload));
@@ -144,9 +166,28 @@ public class ImportExportController : ControllerBase
                     Convert.FromHexString(actualHash), Convert.FromHexString(manifest.PayloadSha256 ?? string.Empty)))
                 return (null, null, "Backup integrity verification failed. The payload checksum does not match.");
 
-            _ = JsonSerializer.Deserialize<ExportModel>(payload,
+            var model = JsonSerializer.Deserialize<ExportModel>(payload,
                 new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
                 ?? throw new InvalidDataException("Backup data is empty or invalid.");
+            if (manifest.SchemaVersion >= 2)
+            {
+                long expandedBytes = 0;
+                foreach (var attachment in GetAttachmentEntries(model))
+                {
+                    var entry = archive.GetEntry(attachment.Path);
+                    if (entry == null || entry.Length != attachment.Length || entry.Length > 250_000_000)
+                        return (null, null, $"Backup attachment '{attachment.Path}' is missing or exceeds the allowed size.");
+                    expandedBytes += entry.Length;
+                    if (expandedBytes > 900_000_000)
+                        return (null, null, "The expanded backup attachments exceed the 900 MB limit.");
+                    await using var attachmentStream = entry.Open();
+                    var hash = Convert.ToHexString(await SHA256.HashDataAsync(attachmentStream, cancellationToken));
+                    if (!string.Equals(hash, attachment.Sha256, StringComparison.OrdinalIgnoreCase))
+                        return (null, null, $"Backup attachment integrity verification failed for '{attachment.Path}'.");
+                }
+                if (manifest.AttachmentCount != GetAttachmentEntries(model).Count)
+                    return (null, null, "The backup attachment manifest is incomplete.");
+            }
             return (payload, manifest, null);
         }
         catch (Exception exception) when (exception is InvalidDataException or IOException or
@@ -163,6 +204,7 @@ public class ImportExportController : ControllerBase
         public DateTime CreatedAtUtc { get; set; }
         public int SchemaVersion { get; set; }
         public string PayloadSha256 { get; set; } = string.Empty;
+        public int AttachmentCount { get; set; }
     }
 
     [HttpGet("family/{familyId:guid}/export/{format}")]
@@ -314,6 +356,7 @@ public class ImportExportController : ControllerBase
         await importTransaction.CommitAsync(cancellationToken);
         return Ok(new
         {
+            personIdMap = idMap,
             importedPeople = imported.People.Count,
             importedRelationships = imported.Relationships.Count,
             importedMarriages = imported.Marriages.Count,
@@ -470,6 +513,8 @@ public class ImportExportController : ControllerBase
         var locations = await _dbContext.Locations.AsNoTracking().Where(item => ids.Contains(item.PersonId ?? Guid.Empty)).ToListAsync(cancellationToken);
         var marriages = await _dbContext.Marriages.AsNoTracking().Where(item => item.FamilyId == familyId).ToListAsync(cancellationToken);
         var events = await _dbContext.FamilyEvents.AsNoTracking().Where(item => item.FamilyId == familyId).ToListAsync(cancellationToken);
+        var documents = await _dbContext.Documents.AsNoTracking().Where(item => ids.Contains(item.PersonId)).ToListAsync(cancellationToken);
+        var media = await _dbContext.Media.AsNoTracking().Where(item => item.FamilyId == familyId).ToListAsync(cancellationToken);
 
         return new ExportModel
         {
@@ -481,8 +526,71 @@ public class ImportExportController : ControllerBase
             Relationships = relationships.Select(item => new ExportRelationship { From = item.PersonId.ToString(), To = item.RelatedPersonId.ToString(), Type = item.RelationshipType }).ToList(),
             Locations = locations.Select(item => new ExportLocation { PersonId = item.PersonId?.ToString(), Name = item.LocationName, Country = item.Country, State = item.State, City = item.City, Village = item.Village, Latitude = item.Latitude, Longitude = item.Longitude }).ToList(),
             Marriages = marriages.Select(item => new ExportMarriage { Person1Id = item.Person1Id.ToString(), Person2Id = item.Person2Id.ToString(), Date = item.MarriageDate, Place = item.MarriagePlace }).ToList(),
-            Events = events.Select(item => new ExportEvent { PersonId = item.PersonId?.ToString(), Type = item.EventType, Date = item.EventDate, Title = item.Title, Location = item.Location, Description = item.Description }).ToList()
+            Events = events.Select(item => new ExportEvent { PersonId = item.PersonId?.ToString(), Type = item.EventType, Date = item.EventDate, Title = item.Title, Location = item.Location, Description = item.Description }).ToList(),
+            Documents = documents.Select(item => new BackupDocument { Id = item.Id, PersonId = item.PersonId.ToString(), DocumentName = item.DocumentName, DocumentType = item.DocumentType, Category = item.Category, ContentType = item.ContentType, FileSizeBytes = item.FileSizeBytes, Description = item.Description, DocumentGroupId = item.DocumentGroupId, VersionNumber = item.VersionNumber, IsCurrent = item.IsCurrent, AccessLevel = item.AccessLevel, UploadedDate = item.UploadedDate, FilePath = item.FilePath, ArchivePath = $"attachments/documents/{item.Id:N}/file" }).ToList(),
+            Media = media.Select(item => new BackupMedia { Id = item.Id, PersonId = item.PersonId?.ToString(), FileName = item.FileName, MediaType = item.MediaType, FilePath = item.FilePath, ThumbnailPath = item.ThumbnailPath, FileSizeBytes = item.FileSizeBytes, Description = item.Description, AlbumName = item.AlbumName, CapturedDate = item.CapturedDate, LocationName = item.LocationName, Tags = item.Tags, UploadedBy = item.UploadedBy, UploadedDate = item.UploadedDate, ArchivePath = $"attachments/media/{item.Id:N}/file", ThumbnailArchivePath = item.ThumbnailPath == null ? null : $"attachments/media/{item.Id:N}/thumbnail" }).ToList()
         };
+    }
+
+    private async Task<object> RestoreBackupAttachmentsAsync(Guid familyId, ExportModel model, Dictionary<string, Guid> idMap, ZipArchive archive, CancellationToken cancellationToken)
+    {
+        var restoredDocuments = 0;
+        var restoredMedia = 0;
+        foreach (var item in model.Documents)
+        {
+            if (!Guid.TryParse(item.PersonId, out var oldPersonId) || !idMap.TryGetValue(oldPersonId.ToString(), out var personId)) continue;
+            var entry = archive.GetEntry(item.ArchivePath) ?? throw new InvalidDataException("A verified document attachment is missing.");
+            await using var source = entry.Open();
+            var path = await _blobStorage.UploadAsync(source, Path.GetFileName(item.DocumentName), item.ContentType ?? item.DocumentType, cancellationToken);
+            _dbContext.Documents.Add(new Document { Id = Guid.NewGuid(), PersonId = personId, DocumentName = item.DocumentName, DocumentType = item.DocumentType, Category = item.Category, FilePath = path, ContentType = item.ContentType, FileSizeBytes = item.FileSizeBytes, Description = item.Description, DocumentGroupId = item.DocumentGroupId, VersionNumber = item.VersionNumber, IsCurrent = item.IsCurrent, AccessLevel = item.AccessLevel, UploadedDate = item.UploadedDate, CreatedDate = DateTime.UtcNow });
+            restoredDocuments++;
+        }
+        foreach (var item in model.Media)
+        {
+            Guid? personId = null;
+            if (!string.IsNullOrWhiteSpace(item.PersonId) && Guid.TryParse(item.PersonId, out var oldPersonId) && idMap.TryGetValue(oldPersonId.ToString(), out var mappedPersonId)) personId = mappedPersonId;
+            var entry = archive.GetEntry(item.ArchivePath) ?? throw new InvalidDataException("A verified media attachment is missing.");
+            await using var source = entry.Open();
+            var path = await _blobStorage.UploadAsync(source, Path.GetFileName(item.FileName), item.ContentType ?? "application/octet-stream", cancellationToken);
+            string? thumbnailPath = null;
+            if (!string.IsNullOrWhiteSpace(item.ThumbnailArchivePath))
+            {
+                var thumbnail = archive.GetEntry(item.ThumbnailArchivePath) ?? throw new InvalidDataException("A verified media thumbnail is missing.");
+                await using var thumbnailSource = thumbnail.Open();
+                thumbnailPath = await _blobStorage.UploadAsync(thumbnailSource, $"thumb-{Guid.NewGuid():N}.jpg", "image/jpeg", cancellationToken);
+            }
+            _dbContext.Media.Add(new Media { Id = Guid.NewGuid(), FamilyId = familyId, PersonId = personId, FileName = item.FileName, MediaType = item.MediaType, FilePath = path, ThumbnailPath = thumbnailPath, FileSizeBytes = item.FileSizeBytes, Description = item.Description, AlbumName = item.AlbumName, CapturedDate = item.CapturedDate, LocationName = item.LocationName, Tags = item.Tags, UploadedBy = item.UploadedBy, UploadedDate = item.UploadedDate, CreatedDate = DateTime.UtcNow });
+            restoredMedia++;
+        }
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return new { restoredDocuments, restoredMedia };
+    }
+
+    private static List<(string Path, string Sha256, long Length)> GetAttachmentEntries(ExportModel model)
+    {
+        var entries = new List<(string Path, string Sha256, long Length)>();
+        entries.AddRange(model.Documents.Select(item => (item.ArchivePath, item.Sha256, item.FileSizeBytes)));
+        entries.AddRange(model.Media.Select(item => (item.ArchivePath, item.Sha256, item.FileSizeBytes)));
+        entries.AddRange(model.Media.Where(item => item.ThumbnailArchivePath != null).Select(item => (item.ThumbnailArchivePath!, item.ThumbnailSha256, item.ThumbnailFileSizeBytes)));
+        return entries;
+    }
+
+    private static async Task<string> WriteArchiveEntry(ZipArchive archive, string name, Stream source, CancellationToken cancellationToken)
+    {
+        var entry = archive.CreateEntry(name, CompressionLevel.Optimal);
+        await using var target = entry.Open();
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[81920];
+        int read;
+        long total = 0;
+        while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            total += read;
+            if (total > 250_000_000) throw new InvalidDataException($"Attachment '{name}' exceeds the 250 MB limit.");
+            hash.AppendData(buffer, 0, read);
+            await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+        }
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     private static string ToCsv(ExportModel model)
@@ -678,6 +786,34 @@ public class ImportExportController : ControllerBase
         public List<ExportLocation> Locations { get; set; } = new();
         public List<ExportMarriage> Marriages { get; set; } = new();
         public List<ExportEvent> Events { get; set; } = new();
+        public List<BackupDocument> Documents { get; set; } = new();
+        public List<BackupMedia> Media { get; set; } = new();
+    }
+
+    private sealed class BackupDocument
+    {
+        public Guid Id { get; set; } public string PersonId { get; set; } = string.Empty;
+        public string DocumentName { get; set; } = string.Empty; public string DocumentType { get; set; } = string.Empty;
+        public string Category { get; set; } = "Other"; public string? ContentType { get; set; }
+        public long FileSizeBytes { get; set; } public string? Description { get; set; }
+        public Guid DocumentGroupId { get; set; } public int VersionNumber { get; set; } public bool IsCurrent { get; set; }
+        public DocumentAccessLevel AccessLevel { get; set; } public DateTime UploadedDate { get; set; }
+        public string FilePath { get; set; } = string.Empty; public string ArchivePath { get; set; } = string.Empty;
+        public string Sha256 { get; set; } = string.Empty;
+    }
+
+    private sealed class BackupMedia
+    {
+        public Guid Id { get; set; } public string? PersonId { get; set; } public string FileName { get; set; } = string.Empty;
+        public MediaType MediaType { get; set; } public string FilePath { get; set; } = string.Empty;
+        public string? ThumbnailPath { get; set; } public long FileSizeBytes { get; set; }
+        public string? Description { get; set; } public string? AlbumName { get; set; }
+        public DateTime? CapturedDate { get; set; } public string? LocationName { get; set; }
+        public string? Tags { get; set; } public string? UploadedBy { get; set; } public DateTime UploadedDate { get; set; }
+        public string ArchivePath { get; set; } = string.Empty; public string? ThumbnailArchivePath { get; set; }
+        public string Sha256 { get; set; } = string.Empty; public string ThumbnailSha256 { get; set; } = string.Empty;
+        public long ThumbnailFileSizeBytes { get; set; }
+        public string? ContentType { get; set; }
     }
 
     private sealed class ExportPerson
