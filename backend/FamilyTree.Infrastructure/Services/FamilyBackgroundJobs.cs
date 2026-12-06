@@ -111,6 +111,7 @@ public sealed class FamilyBackgroundJobs
                             ?? throw new InvalidDataException($"Document blob {document.Id} is missing; scheduled backup was not completed.");
                         var result = await WriteScheduledAttachmentAsync(archive, document.ArchivePath, source, cancellationToken);
                         document.Sha256 = result.Sha256;
+                        document.ArchiveFileSizeBytes = result.Length;
                         attachmentHashes.Add((document.ArchivePath, result.Sha256, result.Length));
                     }
 
@@ -121,6 +122,7 @@ public sealed class FamilyBackgroundJobs
                             ?? throw new InvalidDataException($"Media blob {item.Id} is missing; scheduled backup was not completed.");
                         var result = await WriteScheduledAttachmentAsync(archive, item.ArchivePath, source, cancellationToken);
                         item.Sha256 = result.Sha256;
+                        item.ArchiveFileSizeBytes = result.Length;
                         attachmentHashes.Add((item.ArchivePath, result.Sha256, result.Length));
                         if (item.ThumbnailArchivePath != null && sourceMedia.ThumbnailPath != null)
                         {
@@ -243,7 +245,8 @@ public sealed class FamilyBackgroundJobs
         public Guid DocumentGroupId { get; set; } public int VersionNumber { get; set; } public bool IsCurrent { get; set; }
         public DocumentAccessLevel AccessLevel { get; set; } public DateTime UploadedDate { get; set; }
         public string ArchivePath { get; set; } = string.Empty; public string Sha256 { get; set; } = string.Empty;
-    }
+        public long ArchiveFileSizeBytes { get; set; }
+            }
 
     private sealed class ScheduledMediaBackup
     {
@@ -253,7 +256,8 @@ public sealed class FamilyBackgroundJobs
         public DateTime? CapturedDate { get; set; } public string? LocationName { get; set; }
         public string? Tags { get; set; } public string? UploadedBy { get; set; } public DateTime UploadedDate { get; set; }
         public string ArchivePath { get; set; } = string.Empty; public string? ThumbnailArchivePath { get; set; }
-        public string Sha256 { get; set; } = string.Empty; public string ThumbnailSha256 { get; set; } = string.Empty;
+        public string Sha256 { get; set; } = string.Empty; public long ArchiveFileSizeBytes { get; set; }
+        public string ThumbnailSha256 { get; set; } = string.Empty;
         public long ThumbnailFileSizeBytes { get; set; } public string? ContentType { get; set; }
     }
 
