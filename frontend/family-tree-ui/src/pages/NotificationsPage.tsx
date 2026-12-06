@@ -23,7 +23,8 @@ type Notification = {
 };
 
 export default function NotificationsPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locale = language === 'ta' ? 'ta-IN' : language === 'hi' ? 'hi-IN' : 'en-GB';
   const userId = useSelector((state: RootState) => state.auth.userId);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [message, setMessage] = useState('');
@@ -72,7 +73,7 @@ export default function NotificationsPage() {
     setPreferencesMessage('');
     try {
       await apiClient.put('/user-preferences/notifications', preferences);
-      setPreferencesMessage('Notification preferences saved.');
+      setPreferencesMessage(t('Notification preferences saved.'));
     } catch (error) {
       setPreferencesMessage(getApiErrorMessage(error));
     } finally {
@@ -101,11 +102,11 @@ export default function NotificationsPage() {
               <FormControlLabel control={<Switch checked={preferences.birthdayRemindersEnabled} onChange={(event) => setPreferences({ ...preferences, birthdayRemindersEnabled: event.target.checked })} />} label={t("Birthday reminders")} />
               <FormControlLabel control={<Switch checked={preferences.anniversaryRemindersEnabled} onChange={(event) => setPreferences({ ...preferences, anniversaryRemindersEnabled: event.target.checked })} />} label={t("Anniversary reminders")} />
               <Button variant="contained" onClick={() => void savePreferences()} disabled={savingPreferences}>
-                {savingPreferences ? <CircularProgress size={20} /> : 'Save preferences'}
+                {savingPreferences ? <CircularProgress size={20} /> : t('Save preferences')}
               </Button>
             </>
           ) : <Typography variant="body2" color="text.secondary">{t("Loading preferences…")}</Typography>}
-          {preferencesMessage && <Alert severity={preferencesMessage.includes('saved') ? 'success' : 'error'}>{preferencesMessage}</Alert>}
+          {preferencesMessage && <Alert severity={preferencesMessage === t('Notification preferences saved.') ? 'success' : 'error'}>{preferencesMessage}</Alert>}
         </Stack>
         {message && <Alert severity="error">{message}</Alert>}
         {isLoading && <Stack alignItems="center" py={4}><CircularProgress /></Stack>}
@@ -113,11 +114,11 @@ export default function NotificationsPage() {
           <Stack key={notification.id} direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
             <Stack spacing={0.5} sx={{ flex: 1 }}>
               <Stack direction="row" spacing={1} alignItems="center">
-                <Typography variant="subtitle1">{notification.title}</Typography>
-                <Chip size="small" label={notification.isRead ? 'Read' : 'Unread'} color={notification.isRead ? 'default' : 'primary'} />
+                <Typography variant="subtitle1">{t(notification.title)}</Typography>
+                <Chip size="small" label={notification.isRead ? t('Read') : t('Unread')} color={notification.isRead ? 'default' : 'primary'} />
               </Stack>
-              <Typography variant="body2" color="text.secondary">{notification.message}</Typography>
-              <Typography variant="caption">{new Date(notification.notificationDate).toLocaleString()}</Typography>
+              <Typography variant="body2" color="text.secondary">{t(notification.message)}</Typography>
+              <Typography variant="caption">{new Date(notification.notificationDate).toLocaleString(locale)}</Typography>
             </Stack>
             {!notification.isRead && <Button variant="outlined" onClick={() => void markRead(notification.id)}>{t("Mark read")}</Button>}
             <Button color="error" onClick={() => void remove(notification.id)}>{t("Delete")}</Button>
