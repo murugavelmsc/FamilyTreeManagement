@@ -10,7 +10,7 @@ type FamilyOption = { id: string; familyName: string };
 type Person = { id: string; firstName: string; middleName?: string; lastName: string; displayName?: string; dateOfBirth?: string; dateOfDeath?: string; placeOfBirth?: string; placeOfDeath?: string; hideDateOfBirth?: boolean };
 type Marriage = { id: string; person1Id: string; person2Id: string; person1Name?: string; person2Name?: string; marriageDate?: string; weddingDate?: string; marriagePlace?: string; weddingLocation?: string };
 type FamilyEvent = { id: string; eventType: number; eventDate: string; title: string; description?: string; locationName?: string; location?: string; personId?: string; personName?: string };
-type TimelineItem = { id: string; eventType: number; eventDate: string; title: string; description?: string; location?: string; personName?: string };
+type TimelineItem = { id: string; eventType: number; eventDate: string; title: string; description?: string; location?: string; personName?: string; personId?: string; relatedPersonIds?: string[] };
 const eventTypes = ['', 'Birth', 'Marriage', 'Divorce', 'Death', 'Graduation', 'Migration', 'Employment', 'Military Service', 'Anniversary', 'Family Reunion', 'Other'];
 const personName = (person: Person) => person.displayName || [person.firstName, person.middleName, person.lastName].filter(Boolean).join(' ');
 
@@ -59,19 +59,19 @@ export default function FamilyTimelinePage() {
       const milestones: TimelineItem[] = [];
       people.forEach((person) => {
         const name = personName(person);
-        if (person.dateOfBirth && !person.hideDateOfBirth) milestones.push({ id: `${person.id}-birth`, eventType: 1, eventDate: person.dateOfBirth, title: tt('Birth'), personName: name, location: person.placeOfBirth });
-        if (person.dateOfDeath) milestones.push({ id: `${person.id}-death`, eventType: 4, eventDate: person.dateOfDeath, title: tt('Death'), personName: name, location: person.placeOfDeath });
+        if (person.dateOfBirth && !person.hideDateOfBirth) milestones.push({ id: `${person.id}-birth`, eventType: 1, eventDate: person.dateOfBirth, title: tt('Birth'), personName: name, personId: person.id, location: person.placeOfBirth });
+        if (person.dateOfDeath) milestones.push({ id: `${person.id}-death`, eventType: 4, eventDate: person.dateOfDeath, title: tt('Death'), personName: name, personId: person.id, location: person.placeOfDeath });
       });
       marriagesResponse.data.forEach((marriage) => {
         const date = marriage.weddingDate || marriage.marriageDate;
         if (!date) return;
         const first = marriage.person1Name || names.get(marriage.person1Id) || tt('Family member');
         const second = marriage.person2Name || names.get(marriage.person2Id) || tt('Family member');
-        milestones.push({ id: `${marriage.id}-marriage`, eventType: 2, eventDate: date, title: tt('Marriage'), personName: `${first} & ${second}`, location: marriage.weddingLocation || marriage.marriagePlace });
+        milestones.push({ id: `${marriage.id}-marriage`, eventType: 2, eventDate: date, title: tt('Marriage'), personName: `${first} & ${second}`, relatedPersonIds: [marriage.person1Id, marriage.person2Id], location: marriage.weddingLocation || marriage.marriagePlace });
       });
-      eventsResponse.data.forEach((event) => milestones.push({ id: event.id, eventType: event.eventType, eventDate: event.eventDate, title: event.title, description: event.description, location: event.locationName || event.location, personName: event.personName }));
+      eventsResponse.data.forEach((event) => milestones.push({ id: event.id, eventType: event.eventType, eventDate: event.eventDate, title: event.title, description: event.description, location: event.locationName || event.location, personName: event.personName, personId: event.personId }));
       const personNameFilter = requestedPersonId ? names.get(requestedPersonId)?.toLocaleLowerCase() : undefined;
-      const scoped = requestedPersonId ? milestones.filter((item) => item.id.startsWith(requestedPersonId) || (!!personNameFilter && item.personName?.toLocaleLowerCase().includes(personNameFilter))) : milestones;
+      const scoped = requestedPersonId ? milestones.filter((item) => item.personId === requestedPersonId || item.relatedPersonIds?.includes(requestedPersonId) || item.id.startsWith(requestedPersonId) || (!!personNameFilter && item.personName?.toLocaleLowerCase().includes(personNameFilter))) : milestones;
       setEvents(scoped.filter((item) => item.eventDate && !Number.isNaN(new Date(item.eventDate).getTime())).sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime()));
     } catch { setMessage(t('Unable to load the family timeline.')); }
     finally { setLoading(false); }
