@@ -207,7 +207,8 @@ public sealed class ReportsController : ControllerBase
         var marriages = await _dbContext.Marriages.AsNoTracking()
             .CountAsync(item => item.FamilyId == familyId, cancellationToken);
         var events = await _dbContext.FamilyEvents.AsNoTracking()
-            .Where(item => item.FamilyId == familyId)
+            .Where(item => item.FamilyId == familyId &&
+                           (!item.PersonId.HasValue || ids.Contains(item.PersonId.Value)))
             .OrderBy(item => item.EventDate)
             .Select(item => new ReportEvent(item.EventDate, item.Title))
             .ToListAsync(cancellationToken);
