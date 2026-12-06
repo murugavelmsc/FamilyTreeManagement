@@ -417,6 +417,10 @@ public class CreateMediaCommand : IRequest<MediaDto>
     public string? ThumbnailPath { get; set; }
     public long FileSizeBytes { get; set; }
     public string? Description { get; set; }
+    public string? AlbumName { get; set; }
+    public DateTime? CapturedDate { get; set; }
+    public string? LocationName { get; set; }
+    public string? Tags { get; set; }
     public string? UploadedBy { get; set; }
 }
 
@@ -424,6 +428,10 @@ public class UpdateMediaCommand : IRequest<MediaDto>
 {
     public Guid Id { get; set; }
     public string? Description { get; set; }
+    public string? AlbumName { get; set; }
+    public DateTime? CapturedDate { get; set; }
+    public string? LocationName { get; set; }
+    public string? Tags { get; set; }
     public FamilyTree.Domain.Enums.MediaType? MediaType { get; set; }
 }
 
