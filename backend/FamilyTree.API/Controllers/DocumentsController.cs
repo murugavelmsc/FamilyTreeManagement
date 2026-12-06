@@ -34,6 +34,7 @@ public class DocumentsController : ControllerBase
             DocumentType = dto.DocumentType,
             FilePath = dto.FilePath,
             Description = dto.Description,
+            Category = dto.Category,
             AccessLevel = dto.AccessLevel
         });
 
@@ -58,6 +59,7 @@ public class DocumentsController : ControllerBase
             ContentType = string.IsNullOrWhiteSpace(dto.DocumentType) ? file.ContentType : dto.DocumentType,
             Content = memory.ToArray(),
             Description = dto.Description,
+            Category = dto.Category,
             VersionOfDocumentId = dto.VersionOfDocumentId,
             AccessLevel = dto.AccessLevel
         });
@@ -136,6 +138,7 @@ public class DocumentsController : ControllerBase
             DocumentName = dto.DocumentName,
             DocumentType = dto.DocumentType,
             Description = dto.Description,
+            Category = dto.Category,
             AccessLevel = dto.AccessLevel
         });
 

@@ -215,6 +215,7 @@ public class DeleteAddressCommand : IRequest<bool>
 public class CreateDocumentCommand : IRequest<DocumentDto>
 {
     public Guid PersonId { get; set; }
+    public string Category { get; set; } = "Other";
     public string DocumentName { get; set; } = string.Empty;
     public string DocumentType { get; set; } = string.Empty;
     public string FilePath { get; set; } = string.Empty;
@@ -225,6 +226,7 @@ public class CreateDocumentCommand : IRequest<DocumentDto>
 public class UpdateDocumentCommand : IRequest<DocumentDto>
 {
     public Guid Id { get; set; }
+    public string Category { get; set; } = "Other";
     public string DocumentName { get; set; } = string.Empty;
     public string DocumentType { get; set; } = string.Empty;
     public string? Description { get; set; }
@@ -239,6 +241,7 @@ public class DeleteDocumentCommand : IRequest<bool>
 public class UploadPersonDocumentCommand : IRequest<DocumentDto>
 {
     public Guid PersonId { get; set; }
+    public string Category { get; set; } = "Other";
     public string FileName { get; set; } = string.Empty;
     public string ContentType { get; set; } = string.Empty;
     public byte[] Content { get; set; } = Array.Empty<byte>();

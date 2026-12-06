@@ -13,6 +13,7 @@ type FamilyDocument = {
   personId: string;
   documentName: string;
   documentType: string;
+  category: string;
   contentType?: string;
   description?: string | null;
   accessLevel: number;
@@ -33,6 +34,8 @@ export default function DocumentManagementPage() {
   const [file, setFile] = useState<File | null>(null);
   const [documentName, setDocumentName] = useState('');
   const [description, setDescription] = useState('');
+  const [category, setCategory] = useState('Birth Certificate');
+  const [customCategory, setCustomCategory] = useState('');
   const [accessLevel, setAccessLevel] = useState(1);
   const [versionOfDocumentId, setVersionOfDocumentId] = useState('');
   const [search, setSearch] = useState('');
@@ -44,6 +47,8 @@ export default function DocumentManagementPage() {
   const [editing, setEditing] = useState<FamilyDocument | null>(null);
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
+  const [editCategory, setEditCategory] = useState('Other');
+  const [editCustomCategory, setEditCustomCategory] = useState('');
   const [editAccessLevel, setEditAccessLevel] = useState(1);
 
   const notify = (text: string, severity: 'success' | 'error' | 'info' = 'info') => {
@@ -84,6 +89,7 @@ export default function DocumentManagementPage() {
     form.append('PersonId', personId);
     form.append('DocumentName', documentName.trim() || file.name);
     form.append('Description', description);
+    form.append('Category', category === 'Other' ? (customCategory.trim() || 'Other') : category);
     form.append('AccessLevel', String(accessLevel));
     if (versionOfDocumentId) form.append('VersionOfDocumentId', versionOfDocumentId);
     form.append('file', file);
@@ -93,6 +99,8 @@ export default function DocumentManagementPage() {
       setFile(null);
       setDocumentName('');
       setDescription('');
+      setCategory('Birth Certificate');
+      setCustomCategory('');
       setVersionOfDocumentId('');
       notify(t('Document uploaded.'), 'success');
       await loadDocuments();
@@ -143,6 +151,9 @@ export default function DocumentManagementPage() {
     setEditing(document);
     setEditName(document.documentName);
     setEditDescription(document.description ?? '');
+    const standardCategories = ['Birth Certificate', 'ID Proof', 'Education', 'Marriage Record', 'Death Certificate', 'Medical Record', 'Property Record', 'Other'];
+    setEditCategory(standardCategories.includes(document.category) ? document.category : 'Other');
+    setEditCustomCategory(standardCategories.includes(document.category) ? '' : document.category);
     setEditAccessLevel(document.accessLevel);
   };
 
@@ -153,6 +164,7 @@ export default function DocumentManagementPage() {
         documentName: editName.trim(),
         documentType: editing.documentType,
         description: editDescription,
+        category: editCategory === 'Other' ? (editCustomCategory.trim() || 'Other') : editCategory,
         accessLevel: editAccessLevel
       });
       setEditing(null);
@@ -177,7 +189,8 @@ export default function DocumentManagementPage() {
   const visibleDocuments = documents.filter((document) =>
     document.documentName.toLowerCase().includes(search.toLowerCase()) ||
     (document.description ?? '').toLowerCase().includes(search.toLowerCase()) ||
-    document.documentType.toLowerCase().includes(search.toLowerCase())
+    document.documentType.toLowerCase().includes(search.toLowerCase()) ||
+    (document.category ?? '').toLowerCase().includes(search.toLowerCase())
   );
 
   const formatSize = (bytes: number) => bytes < 1024 * 1024
@@ -202,6 +215,10 @@ export default function DocumentManagementPage() {
               <TextField label={t('Document name')} value={documentName} onChange={(event) => setDocumentName(event.target.value)} fullWidth />
             </Stack>
             {file && <Typography variant="caption" color="text.secondary">{formatSize(file.size)} · {file.type || t('Unknown file type')} · {t('Maximum file size: 20 MB')}</Typography>}
+            <TextField select label={t('Document category')} value={category} onChange={(event) => setCategory(event.target.value)} fullWidth>
+              {['Birth Certificate', 'ID Proof', 'Education', 'Marriage Record', 'Death Certificate', 'Medical Record', 'Property Record', 'Other'].map((value) => <MenuItem key={value} value={value}>{t(value)}</MenuItem>)}
+            </TextField>
+            {category === 'Other' && <TextField label={t('Custom category')} value={customCategory} onChange={(event) => setCustomCategory(event.target.value)} fullWidth />}
             <TextField label={t('Description')} value={description} onChange={(event) => setDescription(event.target.value)} multiline minRows={2} />
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               <TextField select label={t('Who can access this document?')} value={accessLevel} onChange={(event) => setAccessLevel(Number(event.target.value))} fullWidth>
@@ -232,7 +249,7 @@ export default function DocumentManagementPage() {
           <Stack key={document.id} direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
             <Stack sx={{ flex: 1, minWidth: 0 }} spacing={0.5}>
               <Typography fontWeight={600}>{document.documentName} · v{document.versionNumber}{document.isCurrent ? '' : ` · ${t('Previous version')}`}</Typography>
-              <Typography variant="body2" color="text.secondary">{document.documentType} · {formatSize(document.fileSizeBytes)} · {new Date(document.uploadedDate).toLocaleDateString()}</Typography>
+              <Typography variant="body2" color="text.secondary">{t(document.category)} · {document.documentType} · {formatSize(document.fileSizeBytes)} · {new Date(document.uploadedDate).toLocaleDateString()}</Typography>
               {document.description && <Typography variant="body2">{document.description}</Typography>}
               <Typography variant="caption" color="text.secondary">{document.accessLevel === 1 ? t('Family members') : document.accessLevel === 2 ? t('Editors and admins') : t('Family admins only')}</Typography>
             </Stack>
@@ -251,6 +268,10 @@ export default function DocumentManagementPage() {
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
             <TextField label={t('Document name')} value={editName} onChange={(event) => setEditName(event.target.value)} fullWidth />
+            <TextField select label={t('Document category')} value={editCategory} onChange={(event) => setEditCategory(event.target.value)} fullWidth>
+              {['Birth Certificate', 'ID Proof', 'Education', 'Marriage Record', 'Death Certificate', 'Medical Record', 'Property Record', 'Other'].map((value) => <MenuItem key={value} value={value}>{t(value)}</MenuItem>)}
+            </TextField>
+            {editCategory === 'Other' && <TextField label={t('Custom category')} value={editCustomCategory} onChange={(event) => setEditCustomCategory(event.target.value)} fullWidth />}
             <TextField label={t('Description')} value={editDescription} onChange={(event) => setEditDescription(event.target.value)} multiline minRows={2} fullWidth />
             <TextField select label={t('Who can access this document?')} value={editAccessLevel} onChange={(event) => setEditAccessLevel(Number(event.target.value))} fullWidth>
               <MenuItem value={1}>{t('Family members')}</MenuItem>

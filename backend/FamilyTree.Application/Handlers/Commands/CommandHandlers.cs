@@ -1109,6 +1109,7 @@ public class CreateDocumentCommandHandler : IRequestHandler<CreateDocumentComman
             DocumentType = request.DocumentType,
             FilePath = request.FilePath,
             Description = request.Description,
+            Category = request.Category,
             AccessLevel = request.AccessLevel,
             DocumentGroupId = Guid.NewGuid(),
             VersionNumber = 1,
@@ -1145,6 +1146,7 @@ public class UpdateDocumentCommandHandler : IRequestHandler<UpdateDocumentComman
         document.DocumentName = request.DocumentName;
         document.DocumentType = request.DocumentType;
         document.Description = request.Description;
+        document.Category = request.Category;
         document.AccessLevel = request.AccessLevel;
         document.UpdatedDate = DateTime.UtcNow;
 
@@ -1248,6 +1250,7 @@ public class UploadPersonDocumentCommandHandler : IRequestHandler<UploadPersonDo
             ContentType = request.ContentType,
             FileSizeBytes = request.Content.LongLength,
             Description = request.Description,
+            Category = request.Category,
             DocumentGroupId = documentGroupId,
             VersionNumber = versionNumber + (request.VersionOfDocumentId.HasValue ? 1 : 0),
             IsCurrent = true,
