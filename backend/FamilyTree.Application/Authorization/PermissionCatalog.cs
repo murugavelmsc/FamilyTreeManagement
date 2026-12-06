@@ -20,12 +20,14 @@ public static class PermissionCatalog
     public const string FamilyTreeEdit = "FamilyTree.Edit";
     public const string MemberInvite = "Member.Invite";
     public const string MemberRemove = "Member.Remove";
+    public const string ContributionSubmit = "Contribution.Submit";
+    public const string ContributionReview = "Contribution.Review";
 
     public static IReadOnlyList<string> All { get; } = new[]
     {
         FamilyView, FamilyUpdate, PersonView, PersonCreate, PersonUpdate, PersonDelete,
         RelationshipCreate, RelationshipUpdate, RelationshipDelete, MediaView, MediaUpload,
         MediaDelete, DocumentView, DocumentUpload, FamilyTreeView, FamilyTreeEdit,
-        MemberInvite, MemberRemove
+        MemberInvite, MemberRemove, ContributionSubmit, ContributionReview
     };
 }
