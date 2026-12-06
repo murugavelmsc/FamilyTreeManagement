@@ -153,6 +153,7 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddControllers();
+builder.Services.AddHttpClient("FamilyAI", client => client.Timeout = TimeSpan.FromSeconds(45));
 
 // Distributed caching using Redis
 builder.Services.AddStackExchangeRedisCache(options =>
