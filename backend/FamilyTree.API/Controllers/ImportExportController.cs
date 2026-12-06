@@ -529,21 +529,22 @@ public class ImportExportController : ControllerBase
             }
         }
 
-        var visiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        bool HasCycle(string personId)
+        var inDegree = personIds.ToDictionary(id => id, _ => 0, StringComparer.OrdinalIgnoreCase);
+        foreach (var children in parentEdges.Values)
+            foreach (var child in children)
+                if (inDegree.ContainsKey(child)) inDegree[child]++;
+        var ready = new Queue<string>(inDegree.Where(item => item.Value == 0).Select(item => item.Key));
+        var visitedCount = 0;
+        while (ready.Count > 0)
         {
-            if (visiting.Contains(personId)) return true;
-            if (!visited.Add(personId)) return false;
-            visiting.Add(personId);
-            if (parentEdges.TryGetValue(personId, out var children))
-                foreach (var child in children)
-                    if (HasCycle(child)) return true;
-            visiting.Remove(personId);
-            return false;
+            var parent = ready.Dequeue();
+            visitedCount++;
+            if (!parentEdges.TryGetValue(parent, out var children)) continue;
+            foreach (var child in children)
+                if (inDegree.ContainsKey(child) && --inDegree[child] == 0) ready.Enqueue(child);
         }
-        foreach (var personId in personIds)
-            if (HasCycle(personId)) { errors.Add("The parent-child relationships contain a cycle."); break; }
+        if (visitedCount != personIds.Count)
+            errors.Add("The parent-child relationships contain a cycle.");
 
         if (model.Relationships.Count == 0 && model.Marriages.Count == 0)
             warnings.Add("No family relationships were found; only individual records will be imported.");
@@ -728,41 +729,65 @@ public class ImportExportController : ControllerBase
 
     private static string ToGedcom(ExportModel model)
     {
-        var builder = new StringBuilder("0 HEAD\n1 SOUR FamilyTreeManagement\n1 CHAR UTF-8\n");
+        var builder = new StringBuilder("0 HEAD\n1 SOUR FamilyTreeManagement\n1 GEDC\n2 VERS 5.5.1\n2 FORM LINEAGE-LINKED\n1 CHAR UTF-8\n");
         foreach (var person in model.People)
         {
-            var id = person.ExternalId;
-            builder.AppendLine($"0 @{id}@ INDI");
-            builder.AppendLine($"1 NAME {person.FirstName} {person.MiddleName} /{person.LastName}/");
+            builder.AppendLine($"0 @{person.ExternalId}@ INDI");
+            var given = string.Join(' ', new[] { person.FirstName, person.MiddleName }.Where(value => !string.IsNullOrWhiteSpace(value)));
+            builder.AppendLine($"1 NAME {given} /{person.LastName}/");
             builder.AppendLine($"1 SEX {(person.Gender == Gender.Female ? "F" : person.Gender == Gender.Male ? "M" : "U")}");
-            if (person.DateOfBirth.HasValue) builder.AppendLine($"1 BIRT\n2 DATE {person.DateOfBirth:dd MMM yyyy}");
-            if (person.DateOfDeath.HasValue) builder.AppendLine($"1 DEAT\n2 DATE {person.DateOfDeath:dd MMM yyyy}");
+            if (person.DateOfBirth.HasValue) builder.AppendLine($"1 BIRT\n2 DATE {person.DateOfBirth.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)}");
+            if (person.DateOfDeath.HasValue) builder.AppendLine($"1 DEAT\n2 DATE {person.DateOfDeath.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)}");
         }
+
+        var personById = model.People.ToDictionary(person => person.ExternalId, StringComparer.OrdinalIgnoreCase);
+        var representedParents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var familyNumber = 0;
-        foreach (var marriage in model.Marriages)
+        void WriteFamily(string? firstId, string? secondId, ExportMarriage? marriage, IEnumerable<string> childIds)
         {
             familyNumber++;
             builder.AppendLine($"0 @F{familyNumber}@ FAM");
-            var firstPerson = model.People.FirstOrDefault(person => person.ExternalId == marriage.Person1Id);
-            var secondPerson = model.People.FirstOrDefault(person => person.ExternalId == marriage.Person2Id);
-            var husbandId = firstPerson?.Gender == Gender.Male ? marriage.Person1Id :
-                secondPerson?.Gender == Gender.Male ? marriage.Person2Id : marriage.Person1Id;
-            var wifeId = husbandId == marriage.Person1Id ? marriage.Person2Id : marriage.Person1Id;
-            builder.AppendLine($"1 HUSB @{husbandId}@");
-            builder.AppendLine($"1 WIFE @{wifeId}@");
-            if (marriage.Date.HasValue || !string.IsNullOrWhiteSpace(marriage.Place))
+            var first = firstId != null && personById.TryGetValue(firstId, out var firstPerson) ? firstPerson : null;
+            var second = secondId != null && personById.TryGetValue(secondId, out var secondPerson) ? secondPerson : null;
+            var husbandId = first?.Gender == Gender.Male ? firstId : second?.Gender == Gender.Male ? secondId :
+                first?.Gender == Gender.Female ? secondId : firstId;
+            var wifeId = first?.Gender == Gender.Female ? firstId : second?.Gender == Gender.Female ? secondId :
+                husbandId == firstId ? secondId : firstId;
+            if (!string.IsNullOrWhiteSpace(husbandId)) builder.AppendLine($"1 HUSB @{husbandId}@");
+            if (!string.IsNullOrWhiteSpace(wifeId) && wifeId != husbandId) builder.AppendLine($"1 WIFE @{wifeId}@");
+            if (marriage != null && (marriage.Date.HasValue || !string.IsNullOrWhiteSpace(marriage.Place)))
             {
                 builder.AppendLine("1 MARR");
-                if (marriage.Date.HasValue)
-                    builder.AppendLine($"2 DATE {marriage.Date:dd MMM yyyy}");
-                if (!string.IsNullOrWhiteSpace(marriage.Place))
-                    builder.AppendLine($"2 PLAC {marriage.Place}");
+                if (marriage.Date.HasValue) builder.AppendLine($"2 DATE {marriage.Date.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)}");
+                if (!string.IsNullOrWhiteSpace(marriage.Place)) builder.AppendLine($"2 PLAC {marriage.Place}");
             }
+            foreach (var childId in childIds.Distinct(StringComparer.OrdinalIgnoreCase))
+                if (personById.ContainsKey(childId)) builder.AppendLine($"1 CHIL @{childId}@");
+            if (!string.IsNullOrWhiteSpace(firstId)) representedParents.Add(firstId);
+            if (!string.IsNullOrWhiteSpace(secondId)) representedParents.Add(secondId);
+        }
 
-            foreach (var child in model.Relationships.Where(item =>
-                         (item.Type is RelationshipType.Child or RelationshipType.BiologicalChild or RelationshipType.AdoptedChild) &&
-                         (item.To == marriage.Person1Id || item.To == marriage.Person2Id)))
-                builder.AppendLine($"1 CHIL @{child.From}@");
+        IEnumerable<string> ChildrenOf(string? firstId, string? secondId) =>
+            model.Relationships.Where(link =>
+                (link.Type == RelationshipType.Parent && (link.From == firstId || link.From == secondId)) ||
+                (link.Type is RelationshipType.Child or RelationshipType.Son or RelationshipType.Daughter or RelationshipType.BiologicalChild &&
+                 (link.To == firstId || link.To == secondId)))
+                .Select(link => link.Type == RelationshipType.Parent ? link.To : link.From);
+
+        foreach (var marriage in model.Marriages)
+            WriteFamily(marriage.Person1Id, marriage.Person2Id, marriage,
+                ChildrenOf(marriage.Person1Id, marriage.Person2Id));
+
+        var parents = model.Relationships.Where(link => link.Type == RelationshipType.Parent)
+            .Select(link => link.From).Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var parentId in parents.Where(id => !representedParents.Contains(id)))
+        {
+            var parent = personById.GetValueOrDefault(parentId);
+            if (parent == null) continue;
+            var childIds = model.Relationships.Where(link => link.Type == RelationshipType.Parent && link.From == parentId)
+                .Select(link => link.To);
+            WriteFamily(parent.Gender == Gender.Male ? parentId : null,
+                parent.Gender == Gender.Female ? parentId : null, null, childIds);
         }
         builder.AppendLine("0 TRLR");
         return builder.ToString();
